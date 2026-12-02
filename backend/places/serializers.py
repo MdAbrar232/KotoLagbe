@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 from urllib.parse import urlencode
 
@@ -6,6 +5,8 @@ from django.core import signing
 from django.db import transaction
 from django.db.models import Avg, Q
 from django.urls import reverse
+from django.utils import timezone
+
 from rest_framework import serializers
 
 from .models import (
@@ -16,6 +17,10 @@ from .models import (
     PlaceReview,
     PlacePhoto,
     Favorite,
+    VisitSubmission,
+    VisitSubmissionItem,
+    PlaceItemVote,
+    ItemPriceVote,
 )
 
 
@@ -56,6 +61,19 @@ class PlaceSerializer(serializers.ModelSerializer):
     )
 
     review_count = serializers.IntegerField(
+        read_only=True,
+        default=0,
+    )
+
+    average_spend_per_visit = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        read_only=True,
+        allow_null=True,
+        default=None,
+    )
+
+    approved_visit_count = serializers.IntegerField(
         read_only=True,
         default=0,
     )
@@ -165,6 +183,32 @@ class PlaceItemSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class CommunityPlaceItemSerializer(PlaceItemSerializer):
+    vote_count = serializers.IntegerField(
+        read_only=True,
+        default=0,
+    )
+
+    has_voted = serializers.SerializerMethodField()
+
+    class Meta(PlaceItemSerializer.Meta):
+        fields = PlaceItemSerializer.Meta.fields + [
+            "vote_count",
+            "has_voted",
+        ]
+
+    def get_has_voted(self, obj):
+        request = self.context.get("request")
+
+        if not request or not request.user.is_authenticated:
+            return False
+
+        return PlaceItemVote.objects.filter(
+            item=obj,
+            user=request.user,
+        ).exists()
+
+
 class SuggestPlaceItemSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     status = serializers.CharField(read_only=True)
@@ -189,29 +233,81 @@ class SuggestPlaceItemSerializer(serializers.Serializer):
     )
 
     def validate_name(self, value):
-        return value.strip()
+        value = value.strip()
+
+        if not value:
+            raise serializers.ValidationError(
+                "Item name cannot be empty."
+            )
+
+        return value
 
     def validate_category(self, value):
-        return value.strip()
+        value = value.strip()
 
+        if not value:
+            raise serializers.ValidationError(
+                "Item category cannot be empty."
+            )
+
+        return value
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+
+        duplicate = PlaceItem.objects.filter(
+            place=attrs["place"],
+            name__iexact=attrs["name"],
+            status__in=[
+                ItemStatus.PENDING,
+                ItemStatus.APPROVED,
+            ],
+        ).exists()
+
+        if duplicate:
+            raise serializers.ValidationError({
+                "name": (
+                    "This item already exists or is awaiting approval. "
+                    "Find the existing suggestion and vote for it instead."
+                )
+            })
+
+        return attrs
+
+    @transaction.atomic
     def create(self, validated_data):
         request = self.context["request"]
+        price = validated_data.pop("price")
 
-        with transaction.atomic():
-            price = validated_data.pop("price")
+        is_admin = request.user.is_staff
 
-            item = PlaceItem.objects.create(
-                **validated_data,
-                submitted_by=request.user,
-                status=ItemStatus.PENDING,
-            )
+        submission_status = (
+            ItemStatus.APPROVED
+            if is_admin
+            else ItemStatus.PENDING
+        )
 
-            ItemPriceSubmission.objects.create(
-                item=item,
-                submitted_by=request.user,
-                price=price,
-                status=ItemStatus.PENDING,
-            )
+        reviewed_by = request.user if is_admin else None
+        reviewed_at = timezone.now() if is_admin else None
+
+        item = PlaceItem.objects.create(
+            **validated_data,
+            submitted_by=request.user,
+            status=submission_status,
+            reviewed_by=reviewed_by,
+            reviewed_at=reviewed_at,
+            rejection_reason="",
+        )
+
+        ItemPriceSubmission.objects.create(
+            item=item,
+            submitted_by=request.user,
+            price=price,
+            status=submission_status,
+            reviewed_by=reviewed_by,
+            reviewed_at=reviewed_at,
+            rejection_reason="",
+        )
 
         return item
 
@@ -241,6 +337,195 @@ class ItemPriceSubmissionSerializer(serializers.ModelSerializer):
                 "Price must be greater than zero."
             )
         return value
+
+
+class CommunityItemPriceSerializer(ItemPriceSubmissionSerializer):
+    vote_count = serializers.IntegerField(
+        read_only=True,
+        default=0,
+    )
+
+    has_voted = serializers.SerializerMethodField()
+
+    class Meta(ItemPriceSubmissionSerializer.Meta):
+        fields = ItemPriceSubmissionSerializer.Meta.fields + [
+            "vote_count",
+            "has_voted",
+        ]
+
+    def get_has_voted(self, obj):
+        request = self.context.get("request")
+
+        if not request or not request.user.is_authenticated:
+            return False
+
+        return ItemPriceVote.objects.filter(
+            price_submission=obj,
+            user=request.user,
+        ).exists()
+
+
+class VisitSubmissionItemSerializer(serializers.ModelSerializer):
+    line_total = serializers.SerializerMethodField()
+
+    item = serializers.PrimaryKeyRelatedField(
+        queryset=PlaceItem.objects.filter(
+            status=ItemStatus.APPROVED,
+        ),
+        required=False,
+        allow_null=True,
+    )
+
+    item_name = serializers.CharField(
+        max_length=200,
+        required=False,
+        allow_blank=True,
+    )
+
+    quantity = serializers.IntegerField(min_value=1)
+
+    unit_price = serializers.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+    )
+
+    class Meta:
+        model = VisitSubmissionItem
+        fields = [
+            "id",
+            "item",
+            "item_name",
+            "quantity",
+            "unit_price",
+            "line_total",
+        ]
+        read_only_fields = [
+            "id",
+            "line_total",
+        ]
+
+    def validate_item_name(self, value):
+        return value.strip()
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+
+        item = attrs.get("item")
+        item_name = attrs.get("item_name", "").strip()
+
+        if item is None and not item_name:
+            raise serializers.ValidationError({
+                "item_name": (
+                    "Provide an item name or select an existing approved item."
+                )
+            })
+
+        if item is not None and not item_name:
+            attrs["item_name"] = item.name
+
+        return attrs
+
+    def get_line_total(self, obj):
+        return obj.quantity * obj.unit_price
+
+
+class VisitSubmissionSerializer(serializers.ModelSerializer):
+    items = VisitSubmissionItemSerializer(many=True)
+
+    submitted_by_username = serializers.CharField(
+        source="submitted_by.username",
+        read_only=True,
+    )
+
+    class Meta:
+        model = VisitSubmission
+        fields = [
+            "id",
+            "place",
+            "submitted_by",
+            "submitted_by_username",
+            "items",
+            "total_spend",
+            "status",
+            "rejection_reason",
+            "created_at",
+        ]
+        read_only_fields = [
+            "id",
+            "submitted_by",
+            "submitted_by_username",
+            "total_spend",
+            "status",
+            "rejection_reason",
+            "created_at",
+        ]
+
+    def validate_items(self, items):
+        if not items:
+            raise serializers.ValidationError(
+                "Add at least one item or activity to the visit."
+            )
+
+        return items
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+
+        place = attrs.get("place")
+        items = attrs.get("items", [])
+
+        if place:
+            for entry in items:
+                item = entry.get("item")
+
+                if item and item.place_id != place.pk:
+                    raise serializers.ValidationError({
+                        "items": (
+                            f'"{item.name}" does not belong to the selected place.'
+                        )
+                    })
+
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data):
+        request = self.context["request"]
+        items_data = validated_data.pop("items")
+
+        total_spend = sum(
+            (
+                entry["quantity"] * entry["unit_price"]
+                for entry in items_data
+            ),
+            Decimal("0.00"),
+        )
+
+        is_admin = request.user.is_staff
+
+        submission_status = (
+            ItemStatus.APPROVED
+            if is_admin
+            else ItemStatus.PENDING
+        )
+
+        visit = VisitSubmission.objects.create(
+            **validated_data,
+            submitted_by=request.user,
+            total_spend=total_spend,
+            status=submission_status,
+            reviewed_by=request.user if is_admin else None,
+            reviewed_at=timezone.now() if is_admin else None,
+            rejection_reason="",
+        )
+
+        for entry in items_data:
+            VisitSubmissionItem.objects.create(
+                visit=visit,
+                **entry,
+            )
+
+        return visit
 
 
 class PlaceReviewSerializer(serializers.ModelSerializer):

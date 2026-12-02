@@ -1,3 +1,4 @@
+
 import TransportPage from "./transport/TransportPage.jsx";
 import TransportDiscovery from "./transport/TransportDiscovery.jsx";
 import { useEffect, useState } from "react";
@@ -10,6 +11,13 @@ import Login from "./login.jsx";
 import Register from "./register.jsx";
 
 const API_URL = "http://127.0.0.1:8000/api/places";
+
+function money(value) {
+  return `৳${Number(value).toLocaleString("en-BD", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
 
 function App() {
   const [places, setPlaces] = useState([]);
@@ -27,6 +35,7 @@ function App() {
   const [page, setPage] = useState("home");
   const [selectedPlaceId, setSelectedPlaceId] = useState(null);
   const [selectedLocationId, setSelectedLocationId] = useState(null);
+
   const [username, setUsername] = useState(
     localStorage.getItem("username") || ""
   );
@@ -128,6 +137,7 @@ function App() {
   // Load the logged-in user's favorites.
   useEffect(() => {
     if (!accessToken) {
+      setFavorites([]);
       return;
     }
 
@@ -177,8 +187,8 @@ function App() {
   }
 
   function openLocation(locationId) {
-  setSelectedLocationId(locationId);
-  setPage("location-details");
+    setSelectedLocationId(locationId);
+    setPage("location-details");
   }
 
   function handleLoginSuccess(data) {
@@ -274,6 +284,7 @@ function App() {
     }
   }
 
+  // Reusable place card for homepage and favorites.
   function renderPlaceCard(place) {
     const isFavorite = favoriteIds.has(place.id);
     const isBusy = favoriteBusyIds.has(place.id);
@@ -313,11 +324,15 @@ function App() {
             : "No approved reviews yet"}
         </div>
 
+        {/* Average spending per visit */}
         <div className="card-footer">
-          <span className="price-label">Average price</span>
+          <span className="price-label">
+            Average spending per visit
+          </span>
+
           <strong>
-            {place.average_price != null
-              ? `৳${Number(place.average_price).toLocaleString("en-BD")}`
+            {place.average_spend_per_visit != null
+              ? money(place.average_spend_per_visit)
               : "Not available"}
           </strong>
         </div>
@@ -482,7 +497,8 @@ function App() {
             onBack={() => openPage("details")}
             onOpenPlace={openPlace}
           />
-      )}
+        )}
+
       {activePage === "home" && (
         <>
           <header className="hero">

@@ -24,6 +24,7 @@ from places.models import (
     ItemStatus,
     PlacePhoto,
     PlaceReview,
+    VisitSubmission,
 )
 
 from .models import AdminActivityLog
@@ -39,6 +40,7 @@ from .serializers import (
     PlaceItemModerationSerializer,
     ItemPriceModerationSerializer,
     PlacePhotoModerationSerializer,
+    VisitSubmissionModerationSerializer,
 )
 
 
@@ -771,6 +773,108 @@ class PlacePhotoModerationViewSet(
         return self._set_status(request, ItemStatus.REJECTED)
 
 
+class VisitSubmissionModerationViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    permission_classes = [IsAdmin]
+    serializer_class = VisitSubmissionModerationSerializer
+
+    queryset = VisitSubmission.objects.select_related(
+        "place",
+        "submitted_by",
+        "reviewed_by",
+    ).prefetch_related(
+        "items",
+        "items__item",
+    ).all()
+
+    filter_backends = [SearchFilter, OrderingFilter]
+    search_fields = [
+        "place__name",
+        "submitted_by__username",
+    ]
+    ordering_fields = [
+        "created_at",
+        "total_spend",
+        "status",
+    ]
+    ordering = ["-created_at"]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        wanted = self.request.query_params.get("status")
+
+        if wanted in ItemStatus.values:
+            queryset = queryset.filter(status=wanted)
+
+        return queryset
+
+    @transaction.atomic
+    def _set_status(self, request, value):
+        visit = self.get_object()
+
+        if visit.submitted_by_id == request.user.pk:
+            return Response(
+                {
+                    "detail": (
+                        "You cannot moderate your own visit submission."
+                    )
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        # Lock the database record while changing its moderation status.
+        visit = VisitSubmission.objects.select_for_update().get(
+            pk=visit.pk
+        )
+
+        reason = str(request.data.get("reason") or "").strip()
+
+        if value == ItemStatus.REJECTED and not reason:
+            return Response(
+                {"reason": "A rejection reason is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        visit.status = value
+        visit.reviewed_by = request.user
+        visit.reviewed_at = timezone.now()
+        visit.rejection_reason = (
+            reason if value == ItemStatus.REJECTED else ""
+        )
+
+        visit.save(update_fields=[
+            "status",
+            "reviewed_by",
+            "reviewed_at",
+            "rejection_reason",
+        ])
+
+        record_activity(
+            request,
+            value,
+            "visit submission",
+            visit,
+            (
+                f"{value.title()} visit submission #{visit.pk} "
+                f"for {visit.place.name}"
+            ),
+        )
+
+        return Response(
+            self.get_serializer(visit).data
+        )
+
+    @action(detail=True, methods=["post"])
+    def approve(self, request, pk=None):
+        return self._set_status(request, ItemStatus.APPROVED)
+
+    @action(detail=True, methods=["post"])
+    def reject(self, request, pk=None):
+        return self._set_status(request, ItemStatus.REJECTED)
+
 class StatsView(APIView):
     permission_classes = [IsAdmin]
 
@@ -840,6 +944,7 @@ class StatsView(APIView):
             "pending_reviews": PlaceReview.objects.filter(
                 status=ItemStatus.PENDING
             ).count(),
+
             "photos": PlacePhoto.objects.count(),
             "pending_photos": PlacePhoto.objects.filter(
                 status=ItemStatus.PENDING
@@ -848,6 +953,17 @@ class StatsView(APIView):
                 status=ItemStatus.APPROVED
             ).count(),
             "rejected_photos": PlacePhoto.objects.filter(
+                status=ItemStatus.REJECTED
+            ).count(),
+
+            "visit_submissions": VisitSubmission.objects.count(),
+            "pending_visits": VisitSubmission.objects.filter(
+                status=ItemStatus.PENDING
+            ).count(),
+            "approved_visits": VisitSubmission.objects.filter(
+                status=ItemStatus.APPROVED
+            ).count(),
+            "rejected_visits": VisitSubmission.objects.filter(
                 status=ItemStatus.REJECTED
             ).count(),
         })

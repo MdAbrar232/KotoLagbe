@@ -4,7 +4,13 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from rest_framework import serializers
 
-from places.models import PlaceItem, ItemPriceSubmission, PlacePhoto
+from places.models import (
+    PlaceItem,
+    ItemPriceSubmission,
+    PlacePhoto,
+    VisitSubmission,
+    VisitSubmissionItem,
+)
 from places.serializers import place_photo_image_url
 from transport.models import FareSubmission, Location, TransportMode
 from .models import AdminActivityLog
@@ -12,7 +18,6 @@ from .models import AdminActivityLog
 
 Place = apps.get_model("places", "Place")
 User = get_user_model()
-
 
 
 class PlaceAdminSerializer(serializers.ModelSerializer):
@@ -47,7 +52,6 @@ class PlaceAdminSerializer(serializers.ModelSerializer):
             current = current.parent
 
         return value
-
 
 
 class LocationAdminSerializer(serializers.ModelSerializer):
@@ -127,7 +131,11 @@ class FareAdminSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_contributor(self, obj):
-        return obj.submitted_by.username if obj.submitted_by else "Deleted user"
+        return (
+            obj.submitted_by.username
+            if obj.submitted_by
+            else "Deleted user"
+        )
 
 
 class AdminActivityLogSerializer(serializers.ModelSerializer):
@@ -286,7 +294,11 @@ class PlaceItemModerationSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_contributor(self, obj):
-        return obj.submitted_by.username if obj.submitted_by else "Deleted user"
+        return (
+            obj.submitted_by.username
+            if obj.submitted_by
+            else "Deleted user"
+        )
 
     def get_reviewer(self, obj):
         return obj.reviewed_by.username if obj.reviewed_by else None
@@ -316,7 +328,11 @@ class ItemPriceModerationSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_contributor(self, obj):
-        return obj.submitted_by.username if obj.submitted_by else "Deleted user"
+        return (
+            obj.submitted_by.username
+            if obj.submitted_by
+            else "Deleted user"
+        )
 
     def get_reviewer(self, obj):
         return obj.reviewed_by.username if obj.reviewed_by else None
@@ -348,10 +364,80 @@ class PlacePhotoModerationSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_username(self, obj):
-        return obj.submitted_by.username if obj.submitted_by else "Deleted user"
+        return (
+            obj.submitted_by.username
+            if obj.submitted_by
+            else "Deleted user"
+        )
 
     def get_image(self, obj):
         return place_photo_image_url(obj, self.context.get("request"))
 
     def get_reviewer(self, obj):
         return obj.reviewed_by.username if obj.reviewed_by else None
+
+
+class VisitSubmissionItemModerationSerializer(serializers.ModelSerializer):
+    line_total = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        read_only=True,
+    )
+
+    class Meta:
+        model = VisitSubmissionItem
+        fields = [
+            "id",
+            "item",
+            "item_name",
+            "quantity",
+            "unit_price",
+            "line_total",
+        ]
+        read_only_fields = fields
+
+
+class VisitSubmissionModerationSerializer(serializers.ModelSerializer):
+    place_name = serializers.CharField(
+        source="place.name",
+        read_only=True,
+    )
+    contributor = serializers.SerializerMethodField()
+    reviewer = serializers.SerializerMethodField()
+    items = VisitSubmissionItemModerationSerializer(
+        many=True,
+        read_only=True,
+    )
+
+    class Meta:
+        model = VisitSubmission
+        fields = [
+            "id",
+            "place",
+            "place_name",
+            "submitted_by",
+            "contributor",
+            "items",
+            "total_spend",
+            "status",
+            "reviewed_by",
+            "reviewer",
+            "reviewed_at",
+            "rejection_reason",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+    def get_contributor(self, obj):
+        return (
+            obj.submitted_by.username
+            if obj.submitted_by
+            else "Deleted user"
+        )
+
+    def get_reviewer(self, obj):
+        return (
+            obj.reviewed_by.username
+            if obj.reviewed_by
+            else None
+        )

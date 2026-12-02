@@ -1,3 +1,4 @@
+
 from rest_framework import generics, status
 from rest_framework.permissions import (
     AllowAny,
@@ -8,7 +9,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from places.models import PlaceItem, ItemPriceSubmission
+from places.models import (
+    PlaceItem,
+    ItemPriceSubmission,
+    VisitSubmission,
+)
 from transport.models import Location, FareSubmission
 
 from .models import UserProfile, StatusPost
@@ -21,6 +26,7 @@ from .serializers import (
     FareSubmissionHistorySerializer,
     PlaceItemSubmissionSerializer,
     ItemPriceSubmissionHistorySerializer,
+    VisitSubmissionHistorySerializer,
 )
 
 
@@ -121,6 +127,17 @@ class SubmissionHistoryView(APIView):
             "item__place",
         )
 
+        visit_rows = VisitSubmission.objects.filter(
+            submitted_by=user
+        ).select_related(
+            "place",
+            "submitted_by",
+            "reviewed_by",
+        ).prefetch_related(
+            "items",
+            "items__item",
+        )
+
         datasets = [
             (
                 location_rows,
@@ -141,6 +158,11 @@ class SubmissionHistoryView(APIView):
                 price_rows,
                 ItemPriceSubmissionHistorySerializer,
                 lambda obj: obj.submitted_at,
+            ),
+            (
+                visit_rows,
+                VisitSubmissionHistorySerializer,
+                lambda obj: obj.created_at,
             ),
         ]
 

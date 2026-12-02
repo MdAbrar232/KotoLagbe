@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import "./PlaceDetails.css";
+import CommunityPricing from "./CommunityPricing.jsx";
 
 const API_URL = "http://127.0.0.1:8000/api/places";
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
@@ -11,18 +12,25 @@ function asList(data) {
 
 function responseError(data, fallback) {
   if (data?.detail) return data.detail;
+
   for (const value of Object.values(data || {})) {
     if (Array.isArray(value) && value.length) return String(value[0]);
     if (typeof value === "string") return value;
   }
+
   return fallback;
+}
+
+function formatMoney(value) {
+  return `৳${Number(value).toLocaleString("en-BD", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 function PlaceDetails({
   placeId,
   onBack,
-  onOpenLocation,
-  onOpenPlace,
   accessToken,
   isFavorite,
   onToggleFavorite,
@@ -59,9 +67,11 @@ function PlaceDetails({
     description: "",
     price: "",
   });
+
   const [itemSubmitting, setItemSubmitting] = useState(false);
   const [itemMessage, setItemMessage] = useState("");
   const [itemError, setItemError] = useState("");
+
   const [priceValues, setPriceValues] = useState({});
   const [priceMessages, setPriceMessages] = useState({});
   const [priceErrors, setPriceErrors] = useState({});
@@ -123,26 +133,25 @@ function PlaceDetails({
         }
 
         if (accessToken) {
-          const [
-            ownReviewResponse,
-            ownPhotosResponse,
-          ] = await Promise.all([
-            fetch(`${API_URL}/${placeId}/reviews/mine/`, {
-              headers: {
-                Authorization: `Bearer ${accessToken}`,
-              },
-              signal: controller.signal,
-            }),
-            fetch(`${API_URL}/${placeId}/photos/mine/`, {
-              headers: {
-                Authorization: `Bearer ${accessToken}`,
-              },
-              signal: controller.signal,
-            }),
-          ]);
+          const [ownReviewResponse, ownPhotosResponse] =
+            await Promise.all([
+              fetch(`${API_URL}/${placeId}/reviews/mine/`, {
+                headers: {
+                  Authorization: `Bearer ${accessToken}`,
+                },
+                signal: controller.signal,
+              }),
+              fetch(`${API_URL}/${placeId}/photos/mine/`, {
+                headers: {
+                  Authorization: `Bearer ${accessToken}`,
+                },
+                signal: controller.signal,
+              }),
+            ]);
 
           if (ownReviewResponse.ok) {
             const ownData = await ownReviewResponse.json();
+
             setMyReview(ownData);
             setRating(String(ownData.rating || 5));
             setComment(ownData.comment || "");
@@ -197,7 +206,9 @@ function PlaceDetails({
   }
 
   async function refreshPhotos() {
-    const publicResponse = await fetch(`${API_URL}/${placeId}/photos/`);
+    const publicResponse = await fetch(
+      `${API_URL}/${placeId}/photos/`
+    );
 
     if (publicResponse.ok) {
       setPhotos(asList(await publicResponse.json()));
@@ -220,7 +231,9 @@ function PlaceDetails({
   }
 
   async function refreshItems() {
-    const response = await fetch(`${API_URL}/items/?place=${placeId}`);
+    const response = await fetch(
+      `${API_URL}/items/?place=${placeId}`
+    );
 
     if (response.ok) {
       setPlaceItems(asList(await response.json()));
@@ -256,13 +269,16 @@ function PlaceDetails({
     formData.append("caption", photoCaption.trim());
 
     try {
-      const response = await fetch(`${API_URL}/${placeId}/photos/`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: formData,
-      });
+      const response = await fetch(
+        `${API_URL}/${placeId}/photos/`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: formData,
+        }
+      );
 
       const data = await response.json().catch(() => ({}));
 
@@ -301,20 +317,23 @@ function PlaceDetails({
     setItemError("");
 
     try {
-      const response = await fetch(`${API_URL}/items/suggest/`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          place: placeId,
-          name: itemSuggestion.name.trim(),
-          category: itemSuggestion.category.trim(),
-          description: itemSuggestion.description.trim(),
-          price: itemSuggestion.price,
-        }),
-      });
+      const response = await fetch(
+        `${API_URL}/items/suggest/`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            place: placeId,
+            name: itemSuggestion.name.trim(),
+            category: itemSuggestion.category.trim(),
+            description: itemSuggestion.description.trim(),
+            price: itemSuggestion.price,
+          }),
+        }
+      );
 
       const data = await response.json().catch(() => ({}));
 
@@ -382,7 +401,9 @@ function PlaceDetails({
             Authorization: `Bearer ${accessToken}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ price: value }),
+          body: JSON.stringify({
+            price: value,
+          }),
         }
       );
 
@@ -456,11 +477,19 @@ function PlaceDetails({
 
       setMyReview(data);
 
-      setReviewMessage(
-        isEditing
-          ? "Your review has been updated and sent for moderation."
-          : "Your review has been submitted for moderation."
-      );
+      if (data.status === "approved") {
+        setReviewMessage(
+          isEditing
+            ? "Your review has been updated."
+            : "Your review has been submitted and is now visible."
+        );
+      } else {
+        setReviewMessage(
+          isEditing
+            ? "Your review has been updated and sent for moderation."
+            : "Your review has been submitted for moderation."
+        );
+      }
 
       await refreshPlaceAndReviews();
     } catch (err) {
@@ -480,6 +509,7 @@ function PlaceDetails({
         <button className="back-button" onClick={onBack}>
           ← Back to places
         </button>
+
         <p className="message error">{error}</p>
       </section>
     );
@@ -504,16 +534,6 @@ function PlaceDetails({
         <p className="details-address">
           {place.address || place.area}
         </p>
-
-        {place.location && place.location_name && (
-          <button
-            type="button"
-            className="location-link"
-            onClick={() => onOpenLocation?.(place.location)}
-          >
-            📍 {place.location_name} →
-          </button>
-        )}
 
         <div className="details-rating">
           {Number(place.review_count || 0) > 0 ? (
@@ -560,62 +580,14 @@ function PlaceDetails({
           {place.description || "No description available."}
         </p>
 
-        {/* Parent place navigation */}
-        {place.parent && place.parent_name && (
-          <div className="parent-place-section">
-            <span className="hierarchy-label">Located inside</span>
-
-            <button
-              type="button"
-              className="parent-place-link"
-              onClick={() => onOpenPlace?.(place.parent)}
-            >
-              ← {place.parent_name}
-            </button>
-          </div>
-        )}
-
-        {/* Child places */}
-        {place.children && place.children.length > 0 && (
-          <section className="child-places-section">
-            <div className="details-divider" />
-
-            <h2>Places inside {place.name}</h2>
-
-            <p className="reviews-intro">
-              Explore the individual places located within {place.name}.
-            </p>
-
-            <div className="child-places-grid">
-              {place.children.map((child) => (
-                <button
-                  type="button"
-                  className="child-place-card"
-                  key={child.id}
-                  onClick={() => onOpenPlace?.(child.id)}
-                >
-                  <div className="child-place-info">
-                    <span className="child-place-category">
-                      {child.category}
-                    </span>
-
-                    <h3>{child.name}</h3>
-
-                    <p>{child.address || child.area}</p>
-                  </div>
-
-                  <span className="child-place-arrow">→</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
-
         <div className="details-price">
-          <span className="price-label">Average price</span>
+          <span className="price-label">
+            Average spending per visit
+          </span>
+
           <strong>
-            {place.average_price != null
-              ? `৳${Number(place.average_price).toLocaleString("en-BD")}`
+            {place.average_spend_per_visit != null
+              ? formatMoney(place.average_spend_per_visit)
               : "Not available"}
           </strong>
         </div>
@@ -636,7 +608,10 @@ function PlaceDetails({
           {photos.length > 0 ? (
             <div className="place-photo-grid">
               {photos.map((photo) => (
-                <figure className="place-photo-card" key={photo.id}>
+                <figure
+                  className="place-photo-card"
+                  key={photo.id}
+                >
                   <a
                     href={photo.image}
                     target="_blank"
@@ -737,7 +712,10 @@ function PlaceDetails({
               <h3>Your photo submissions</h3>
 
               {myPhotos.map((photo) => (
-                <div className="my-photo-status" key={photo.id}>
+                <div
+                  className="my-photo-status"
+                  key={photo.id}
+                >
                   <img
                     src={photo.image}
                     alt={
@@ -780,7 +758,10 @@ function PlaceDetails({
           {placeItems.length > 0 ? (
             <div className="place-items-list">
               {placeItems.map((item) => (
-                <article className="place-item-card" key={item.id}>
+                <article
+                  className="place-item-card"
+                  key={item.id}
+                >
                   <div className="place-item-heading">
                     <div>
                       <h3>{item.name}</h3>
@@ -789,7 +770,7 @@ function PlaceDetails({
 
                     <strong>
                       {item.average_price != null
-                        ? `৳${Number(item.average_price).toLocaleString("en-BD")}`
+                        ? formatMoney(item.average_price)
                         : "Price not available"}
                     </strong>
                   </div>
@@ -886,7 +867,9 @@ function PlaceDetails({
                 className="contribution-form"
                 onSubmit={submitItemSuggestion}
               >
-                <label htmlFor="suggest-item-name">Item name</label>
+                <label htmlFor="suggest-item-name">
+                  Item name
+                </label>
 
                 <input
                   id="suggest-item-name"
@@ -979,6 +962,16 @@ function PlaceDetails({
 
         <div className="details-divider" />
 
+        <CommunityPricing
+          placeId={placeId}
+          place={place}
+          items={placeItems}
+          token={accessToken}
+          onSignIn={onSignIn}
+        />
+
+        <div className="details-divider" />
+
         <section className="reviews-section">
           <h2>Reviews</h2>
 
@@ -997,7 +990,10 @@ function PlaceDetails({
           ) : (
             <div className="reviews-list">
               {reviews.map((review) => (
-                <article className="review-card" key={review.id}>
+                <article
+                  className="review-card"
+                  key={review.id}
+                >
                   <div className="review-card-top">
                     <strong>{review.username || "User"}</strong>
 
@@ -1023,7 +1019,9 @@ function PlaceDetails({
         <div className="details-divider" />
 
         <section className="review-form-section">
-          <h2>{myReview ? "Edit your review" : "Write a review"}</h2>
+          <h2>
+            {myReview ? "Edit your review" : "Write a review"}
+          </h2>
 
           {!accessToken ? (
             <p className="reviews-intro">
@@ -1041,6 +1039,7 @@ function PlaceDetails({
               {myReview && (
                 <div className="review-status">
                   <strong>Your review status:</strong>{" "}
+
                   <span className={`status-${myReview.status}`}>
                     {myReview.status || "pending"}
                   </span>
@@ -1054,13 +1053,20 @@ function PlaceDetails({
                 </div>
               )}
 
-              <form className="review-form" onSubmit={submitReview}>
-                <label htmlFor="review-rating">Your rating</label>
+              <form
+                className="review-form"
+                onSubmit={submitReview}
+              >
+                <label htmlFor="review-rating">
+                  Your rating
+                </label>
 
                 <select
                   id="review-rating"
                   value={rating}
-                  onChange={(event) => setRating(event.target.value)}
+                  onChange={(event) =>
+                    setRating(event.target.value)
+                  }
                   required
                 >
                   <option value="5">5 - Excellent</option>
@@ -1070,12 +1076,16 @@ function PlaceDetails({
                   <option value="1">1 - Poor</option>
                 </select>
 
-                <label htmlFor="review-comment">Your comment</label>
+                <label htmlFor="review-comment">
+                  Your comment
+                </label>
 
                 <textarea
                   id="review-comment"
                   value={comment}
-                  onChange={(event) => setComment(event.target.value)}
+                  onChange={(event) =>
+                    setComment(event.target.value)
+                  }
                   placeholder="Share your experience with this place..."
                   rows={4}
                 />
@@ -1102,8 +1112,8 @@ function PlaceDetails({
               </form>
 
               <p className="review-note">
-                Reviews are checked by moderators before appearing publicly.
-                Editing a review sends it for moderation again.
+                Reviews submitted by normal users require moderator approval.
+                Administrator reviews are approved automatically.
               </p>
             </>
           )}

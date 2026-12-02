@@ -1,0 +1,280 @@
+
+.community-pricing {
+  margin-top: 28px;
+}
+
+.community-heading {
+  margin-bottom: 18px;
+}
+
+.community-heading h2 {
+  margin-bottom: 8px;
+}
+
+.community-heading > p,
+.community-note {
+  color: #777;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+.community-panel {
+  margin: 18px 0;
+  padding: 20px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.community-panel h3 {
+  margin: 0 0 12px;
+}
+
+.community-panel h4 {
+  margin: 12px 0;
+}
+
+.community-average {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.community-average strong {
+  font-size: 1.8rem;
+}
+
+.community-average span {
+  color: #777;
+  font-size: 0.9rem;
+}
+
+.community-note {
+  margin: 10px 0;
+}
+
+.visit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.visit-line {
+  padding: 15px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fafafa;
+}
+
+.visit-line-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.visit-line label,
+.visit-form label {
+  display: block;
+  margin: 10px 0 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.visit-line input,
+.visit-line select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  background: white;
+  font: inherit;
+}
+
+.visit-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.visit-line-total {
+  margin: 12px 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.visit-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px;
+  border-radius: 8px;
+  background: #f3f4f6;
+}
+
+.visit-total strong {
+  font-size: 1.2rem;
+}
+
+.community-primary-button,
+.community-secondary-button,
+.community-vote-row button {
+  padding: 10px 15px;
+  border: 0;
+  border-radius: 7px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.community-primary-button {
+  background: #176b48;
+  color: white;
+}
+
+.community-primary-button:disabled,
+.community-vote-row button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.community-secondary-button {
+  align-self: flex-start;
+  background: #e9f2ed;
+  color: #176b48;
+}
+
+.community-remove {
+  padding: 5px 9px;
+  border: 0;
+  background: transparent;
+  color: #b42318;
+  cursor: pointer;
+}
+
+.community-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.community-entry {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 13px;
+  border: 1px solid #e5e7eb;
+  border-radius: 9px;
+}
+
+.community-entry > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.community-entry > div:first-child span {
+  color: #777;
+  font-size: 0.85rem;
+}
+
+.community-entry p {
+  margin: 4px 0;
+  font-size: 0.9rem;
+}
+
+.community-vote-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.community-vote-row span {
+  color: #777;
+  font-size: 0.85rem;
+}
+
+.community-vote-row button {
+  background: #e9f2ed;
+  color: #176b48;
+}
+
+.community-price-group {
+  margin-top: 15px;
+}
+
+.community-price-group + .community-price-group {
+  padding-top: 12px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.community-status {
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.community-status.status-pending {
+  background: #fff4d6;
+  color: #8a5b00;
+}
+
+.community-status.status-approved {
+  background: #e3f5e9;
+  color: #176b48;
+}
+
+.community-status.status-rejected {
+  background: #fde8e7;
+  color: #b42318;
+}
+
+.community-error {
+  color: #b42318;
+  font-size: 0.9rem;
+}
+
+.community-success {
+  color: #176b48;
+  font-size: 0.9rem;
+}
+
+.community-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #176b48;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 560px) {
+  .community-panel {
+    padding: 14px;
+  }
+
+  .visit-fields {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .community-entry {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .community-vote-row {
+    align-items: flex-start;
+    flex-direction: row;
+  }
+}

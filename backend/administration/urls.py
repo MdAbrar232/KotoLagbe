@@ -16,6 +16,7 @@ from .views import (
     PlaceItemModerationViewSet,
     ItemPriceModerationViewSet,
     PlacePhotoModerationViewSet,
+    VisitSubmissionModerationViewSet,
 )
 from .review_views import PlaceReviewModerationViewSet
 from .permissions import IsAdmin
@@ -53,6 +54,11 @@ router.register(
     PlacePhotoModerationViewSet,
     basename="admin-photos",
 )
+router.register(
+    "visits",
+    VisitSubmissionModerationViewSet,
+    basename="admin-visits",
+)
 
 
 class AdminAPIRootView(APIView):
@@ -74,6 +80,7 @@ class AdminAPIRootView(APIView):
             ),
             "reviews": reverse("admin-reviews-list", request=request),
             "photos": reverse("admin-photos-list", request=request),
+            "visits": reverse("admin-visits-list", request=request),
             "activity": reverse("admin-activity-list", request=request),
         })
 

@@ -374,3 +374,212 @@ class Favorite(models.Model):
 
     def __str__(self):
         return f"{self.user} - {self.place}"
+
+
+class PricingSettings(models.Model):
+    """
+    Singleton configuration for community pricing approval.
+    The default approval threshold is 5 votes.
+    """
+
+    item_approval_threshold = models.PositiveIntegerField(default=5)
+    price_approval_threshold = models.PositiveIntegerField(default=5)
+
+    class Meta:
+        verbose_name = "Pricing settings"
+        verbose_name_plural = "Pricing settings"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def get_settings(cls):
+        settings, _ = cls.objects.get_or_create(pk=1)
+        return settings
+
+    def __str__(self):
+        return "Community Pricing Settings"
+
+
+class VisitSubmission(models.Model):
+    """
+    One real-world visit to a place.
+    A visit can contain multiple menu items or activities.
+    """
+
+    place = models.ForeignKey(
+        Place,
+        on_delete=models.CASCADE,
+        related_name="visit_submissions",
+    )
+
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="visit_submissions",
+    )
+
+    total_spend = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal("0.00"),
+    )
+
+    status = models.CharField(
+        max_length=8,
+        choices=ItemStatus.choices,
+        default=ItemStatus.PENDING,
+        db_index=True,
+    )
+
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_visit_submissions",
+    )
+
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    rejection_reason = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [
+            models.Index(fields=["place", "status"]),
+            models.Index(fields=["submitted_by", "created_at"]),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(total_spend__gte=0),
+                name="places_visit_total_nonnegative",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Visit #{self.pk} - {self.place.name}"
+
+
+class VisitSubmissionItem(models.Model):
+    """
+    An individual menu item, ride, or activity in a visit.
+    """
+
+    visit = models.ForeignKey(
+        VisitSubmission,
+        on_delete=models.CASCADE,
+        related_name="items",
+    )
+
+    item = models.ForeignKey(
+        PlaceItem,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="visit_records",
+    )
+
+    item_name = models.CharField(max_length=200)
+
+    quantity = models.PositiveIntegerField(
+        validators=[MinValueValidator(1)],
+    )
+
+    unit_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantity__gte=1),
+                name="places_visit_item_quantity_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(unit_price__gt=0),
+                name="places_visit_item_price_positive",
+            ),
+        ]
+
+    @property
+    def line_total(self):
+        return self.quantity * self.unit_price
+
+    def __str__(self):
+        return f"{self.item_name} x {self.quantity}"
+
+
+class PlaceItemVote(models.Model):
+    """
+    A user's vote for a community item/activity suggestion.
+    """
+
+    item = models.ForeignKey(
+        PlaceItem,
+        on_delete=models.CASCADE,
+        related_name="community_votes",
+    )
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="place_item_votes",
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["item", "user"],
+                name="places_one_item_vote_per_user",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["item", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.user} voted for {self.item}"
+
+
+class ItemPriceVote(models.Model):
+    """
+    A user's vote for an individual price submission.
+    This is independent of item suggestion voting.
+    """
+
+    price_submission = models.ForeignKey(
+        ItemPriceSubmission,
+        on_delete=models.CASCADE,
+        related_name="community_votes",
+    )
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="item_price_votes",
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["price_submission", "user"],
+                name="places_one_price_vote_per_user",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["price_submission", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.user} voted for price #{self.price_submission_id}"

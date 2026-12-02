@@ -1,22 +1,26 @@
+
 from django.contrib.auth.models import User
 from django.db import transaction
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from places.models import PlaceItem, ItemPriceSubmission
+from places.models import (
+    PlaceItem,
+    ItemPriceSubmission,
+    VisitSubmission,
+)
 from transport.models import Location, FareSubmission
 
 from .models import UserProfile, StatusPost
 
 
 class RegisterSerializer(serializers.Serializer):
-
     username = serializers.CharField(max_length=150)
     email = serializers.EmailField()
 
     password = serializers.CharField(
         write_only=True,
-        min_length=8
+        min_length=8,
     )
 
     full_name = serializers.CharField(max_length=120)
@@ -24,7 +28,7 @@ class RegisterSerializer(serializers.Serializer):
     gender = serializers.ChoiceField(
         choices=UserProfile.GENDER_CHOICES,
         required=False,
-        default="prefer_not_to_say"
+        default="prefer_not_to_say",
     )
 
     location = serializers.CharField(max_length=120)
@@ -33,7 +37,7 @@ class RegisterSerializer(serializers.Serializer):
         max_length=300,
         required=False,
         allow_blank=True,
-        default=""
+        default="",
     )
 
     def validate_username(self, value):
@@ -52,7 +56,6 @@ class RegisterSerializer(serializers.Serializer):
 
     @transaction.atomic
     def create(self, validated_data):
-
         profile_data = {
             "full_name": validated_data.pop("full_name"),
             "gender": validated_data.pop("gender"),
@@ -63,21 +66,19 @@ class RegisterSerializer(serializers.Serializer):
         user = User.objects.create_user(
             username=validated_data["username"],
             email=validated_data["email"],
-            password=validated_data["password"]
+            password=validated_data["password"],
         )
 
         UserProfile.objects.create(
             user=user,
-            **profile_data
+            **profile_data,
         )
 
         return user
 
 
 class LoginSerializer(TokenObtainPairSerializer):
-
     def validate(self, attrs):
-
         data = super().validate(attrs)
 
         profile, created = UserProfile.objects.get_or_create(
@@ -85,7 +86,7 @@ class LoginSerializer(TokenObtainPairSerializer):
             defaults={
                 "full_name": self.user.username,
                 "location": "",
-            }
+            },
         )
 
         data["username"] = self.user.username
@@ -101,20 +102,18 @@ class LoginSerializer(TokenObtainPairSerializer):
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
-
     username = serializers.CharField(
         source="user.username",
-        read_only=True
+        read_only=True,
     )
 
     email = serializers.EmailField(
         source="user.email",
-        read_only=True
+        read_only=True,
     )
 
     class Meta:
         model = UserProfile
-
         fields = [
             "username",
             "email",
@@ -135,10 +134,9 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
 
 class StatusPostSerializer(serializers.ModelSerializer):
-
     author_username = serializers.CharField(
         source="author.username",
-        read_only=True
+        read_only=True,
     )
 
     author_full_name = serializers.SerializerMethodField()
@@ -146,7 +144,6 @@ class StatusPostSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = StatusPost
-
         fields = [
             "id",
             "content",
@@ -192,7 +189,6 @@ class StatusPostSerializer(serializers.ModelSerializer):
 # --------------------------------------------------
 
 class LocationSubmissionSerializer(serializers.ModelSerializer):
-
     type = serializers.SerializerMethodField()
 
     class Meta:
@@ -211,19 +207,21 @@ class LocationSubmissionSerializer(serializers.ModelSerializer):
 
 
 class FareSubmissionHistorySerializer(serializers.ModelSerializer):
-
     type = serializers.SerializerMethodField()
+
     origin_name = serializers.CharField(
         source="origin.name",
-        read_only=True
+        read_only=True,
     )
+
     destination_name = serializers.CharField(
         source="destination.name",
-        read_only=True
+        read_only=True,
     )
+
     transport_mode_name = serializers.CharField(
         source="transport_mode.name",
-        read_only=True
+        read_only=True,
     )
 
     class Meta:
@@ -247,15 +245,16 @@ class FareSubmissionHistorySerializer(serializers.ModelSerializer):
 
 
 class PlaceItemSubmissionSerializer(serializers.ModelSerializer):
-
     type = serializers.SerializerMethodField()
+
     place_name = serializers.CharField(
         source="place.name",
-        read_only=True
+        read_only=True,
     )
+
     submitted_at = serializers.DateTimeField(
         source="created_at",
-        read_only=True
+        read_only=True,
     )
 
     class Meta:
@@ -277,15 +276,16 @@ class PlaceItemSubmissionSerializer(serializers.ModelSerializer):
 
 
 class ItemPriceSubmissionHistorySerializer(serializers.ModelSerializer):
-
     type = serializers.SerializerMethodField()
+
     item_name = serializers.CharField(
         source="item.name",
-        read_only=True
+        read_only=True,
     )
+
     place_name = serializers.CharField(
         source="item.place.name",
-        read_only=True
+        read_only=True,
     )
 
     class Meta:
@@ -304,3 +304,28 @@ class ItemPriceSubmissionHistorySerializer(serializers.ModelSerializer):
 
     def get_type(self, obj):
         return "item_price"
+
+
+class VisitSubmissionHistorySerializer(serializers.ModelSerializer):
+    type = serializers.SerializerMethodField()
+
+    place_name = serializers.CharField(
+        source="place.name",
+        read_only=True,
+    )
+
+    class Meta:
+        model = VisitSubmission
+        fields = [
+            "type",
+            "id",
+            "place",
+            "place_name",
+            "total_spend",
+            "status",
+            "rejection_reason",
+            "created_at",
+        ]
+
+    def get_type(self, obj):
+        return "visit"

@@ -5,8 +5,13 @@ from .views import (
     PlaceListCreateAPIView,
     PlaceDetailAPIView,
     PlaceItemListAPIView,
+    CommunityPlaceItemListAPIView,
     SuggestPlaceItemAPIView,
     ItemPriceSubmissionListCreateAPIView,
+    CommunityItemPriceListAPIView,
+    PlaceItemVoteAPIView,
+    ItemPriceVoteAPIView,
+    VisitSubmissionListCreateAPIView,
     PlaceReviewListCreateAPIView,
     PlaceReviewDetailAPIView,
     MyPlaceReviewAPIView,
@@ -19,25 +24,71 @@ from .views import (
 
 
 urlpatterns = [
+    # Places
     path("", PlaceListCreateAPIView.as_view(), name="place-list-create"),
     path("<int:pk>/", PlaceDetailAPIView.as_view(), name="place-detail"),
 
-    path("favorites/", FavoriteListCreateAPIView.as_view(), name="favorite-list-create"),
+    # Favorites
+    path(
+        "favorites/",
+        FavoriteListCreateAPIView.as_view(),
+        name="favorite-list-create",
+    ),
     path(
         "favorites/<int:place_id>/",
         FavoriteDeleteAPIView.as_view(),
         name="favorite-delete",
     ),
 
-    path("items/", PlaceItemListAPIView.as_view(), name="item-list"),
-    path("items/suggest/", SuggestPlaceItemAPIView.as_view(), name="item-suggest"),
+    # Approved items
+    path(
+        "items/",
+        PlaceItemListAPIView.as_view(),
+        name="item-list",
+    ),
 
+    # Community item suggestions
+    path(
+        "items/suggest/",
+        SuggestPlaceItemAPIView.as_view(),
+        name="item-suggest",
+    ),
+    path(
+        "items/suggestions/",
+        CommunityPlaceItemListAPIView.as_view(),
+        name="community-item-suggestions",
+    ),
+    path(
+        "items/<int:item_id>/votes/",
+        PlaceItemVoteAPIView.as_view(),
+        name="item-votes",
+    ),
+
+    # Item price submissions
     path(
         "items/<int:item_id>/prices/",
         ItemPriceSubmissionListCreateAPIView.as_view(),
         name="item-price-list-create",
     ),
+    path(
+        "items/<int:item_id>/price-contributions/",
+        CommunityItemPriceListAPIView.as_view(),
+        name="community-item-prices",
+    ),
+    path(
+        "price-submissions/<int:submission_id>/votes/",
+        ItemPriceVoteAPIView.as_view(),
+        name="price-submission-votes",
+    ),
 
+    # Experience-based visit submissions
+    path(
+        "visits/",
+        VisitSubmissionListCreateAPIView.as_view(),
+        name="visit-list-create",
+    ),
+
+    # Place photos
     path(
         "photos/<int:pk>/image/",
         PlacePhotoImageAPIView.as_view(),
@@ -54,6 +105,7 @@ urlpatterns = [
         name="my-place-photos",
     ),
 
+    # Place reviews
     path(
         "<int:place_id>/reviews/",
         PlaceReviewListCreateAPIView.as_view(),
