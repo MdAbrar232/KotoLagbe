@@ -63,11 +63,18 @@ class FareStatus(models.TextChoices):
 
 
 class FareSubmission(models.Model):
-    origin = models.ForeignKey(Location, on_delete=models.PROTECT, related_name="outgoing_fares")
-    destination = models.ForeignKey(Location, on_delete=models.PROTECT, related_name="incoming_fares")
+    origin = models.ForeignKey(Location, null=True, blank=True, on_delete=models.PROTECT, related_name="outgoing_fares")
+    destination = models.ForeignKey(Location, null=True, blank=True, on_delete=models.PROTECT, related_name="incoming_fares")
+    origin_place = models.ForeignKey(
+        "places.Place", null=True, blank=True, on_delete=models.PROTECT, related_name="outgoing_fares",
+    )
+    destination_place = models.ForeignKey(
+        "places.Place", null=True, blank=True, on_delete=models.PROTECT, related_name="incoming_fares",
+    )
+    route_notes = models.CharField(max_length=500, blank=True)
     transport_mode = models.ForeignKey(TransportMode, on_delete=models.PROTECT, related_name="fares")
     fare = models.DecimalField(
-        max_digits=10, decimal_places=2,
+        max_digits=10, decimal_places=2, null=True, blank=True,
         validators=[MinValueValidator(Decimal("0.01"))],
         help_text="Fare paid in Bangladeshi taka (BDT).",
     )
@@ -80,11 +87,49 @@ class FareSubmission(models.Model):
     class Meta:
         ordering = ["-submitted_at", "-pk"]
         constraints = [
+            models.CheckConstraint(
+                condition=(models.Q(origin__isnull=False, origin_place__isnull=True)
+                           | models.Q(origin__isnull=True, origin_place__isnull=False)),
+                name="fare_exactly_one_origin",
+            ),
+            models.CheckConstraint(
+                condition=(models.Q(destination__isnull=False, destination_place__isnull=True)
+                           | models.Q(destination__isnull=True, destination_place__isnull=False)),
+                name="fare_exactly_one_destination",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(origin_place=models.F("destination_place")),
+                name="fare_distinct_places",
+            ),
             models.CheckConstraint(condition=~models.Q(origin=models.F("destination")), name="transport_distinct_stops",
                                     violation_error_message="Choose a destination different from the origin."),
             models.CheckConstraint(condition=models.Q(fare__gt=0), name="transport_positive_fare"),
             models.CheckConstraint(condition=models.Q(status__in=FareStatus.values), name="transport_valid_fare_status"),
         ]
 
+    @property
+    def fare_amount(self):
+        # Walking has no payment. Keep its public amount consistent across API views.
+        return self.fare if self.fare is not None else Decimal("0.00")
+
+    @property
+    def origin_object(self):
+        return self.origin_place if self.origin_place_id else self.origin
+
+    @property
+    def destination_object(self):
+        return self.destination_place if self.destination_place_id else self.destination
+
     def __str__(self):
-        return f"{self.origin} to {self.destination} ({self.fare} BDT)"
+        return f"{self.origin_object} to {self.destination_object} ({self.transport_mode})"
+
+
+class FareVote(models.Model):
+    submission = models.ForeignKey(FareSubmission, on_delete=models.CASCADE, related_name="votes")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="fare_votes")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["submission", "user"], name="transport_one_fare_vote"),
+        ]

@@ -1,6 +1,8 @@
 
 import { useEffect, useState } from "react";
 
+import ReportButton from "./reporting/ReportButton.jsx";
+
 const LOCATION_API = "http://127.0.0.1:8000/api/transport/locations";
 const PLACES_API = "http://127.0.0.1:8000/api/places";
 
@@ -10,6 +12,8 @@ function asList(data) {
 
 export default function LocationDetails({
   locationId,
+  token,
+  onSignIn,
   onBack,
   onOpenPlace,
 }) {
@@ -94,6 +98,7 @@ export default function LocationDetails({
         </div>
 
         <h1>{location.name}</h1>
+        <ReportButton type="location" id={location.id} label={location.name} token={token} onSignIn={onSignIn} />
 
         <p className="details-description">
           {location.description || "No description available."}

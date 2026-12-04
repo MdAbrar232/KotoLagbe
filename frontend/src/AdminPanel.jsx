@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import "./AdminPanel.css";
+import AdminReports from "./reporting/AdminReports.jsx";
 
 const API = "http://127.0.0.1:8000/api/admin";
 const TOKEN_KEY = "access";
@@ -16,6 +17,7 @@ const TABS = [
   ["visits", "Visit submissions"],
   ["reviews", "Reviews"],
   ["photos", "Photos"],
+  ["reports", "Content reports"],
   ["activity", "Activity log"],
 ];
 
@@ -141,6 +143,7 @@ function AdminPanel() {
   const reload = () => setReloadKey((key) => key + 1);
 
   useEffect(() => {
+    if (tab === "reports") return;
     let cancelled = false;
 
     async function load() {
@@ -544,6 +547,7 @@ function AdminPanel() {
             ))}
           </nav>
 
+          {tab === "reports" ? <AdminReports token={localStorage.getItem(TOKEN_KEY)} /> : <>
           <div className="admin-section-heading">
             <h2>{title}</h2>
 
@@ -980,14 +984,14 @@ function AdminPanel() {
                         <tr key={fare.id}>
                           <td>
                             {fare.origin_name}
-                            <small>{fare.origin_area}</small>
+                            <small>{fare.origin_place ? "Place" : "Location"} · {fare.origin_area}</small>
                           </td>
                           <td>
                             {fare.destination_name}
-                            <small>{fare.destination_area}</small>
+                            <small>{fare.destination_place ? "Place" : "Location"} · {fare.destination_area}</small>
                           </td>
-                          <td>{fare.transport_mode_name}</td>
-                          <td>৳{fare.fare}</td>
+                          <td>{fare.transport_mode_name}{fare.route_notes && <small>{fare.route_notes}</small>}</td>
+                          <td>{Number(fare.fare) === 0 ? "Free" : "৳" + fare.fare}</td>
                           <td>{fare.contributor}</td>
                           <td>{formatDate(fare.submitted_at)}</td>
                           <td>
@@ -1434,6 +1438,7 @@ function AdminPanel() {
               </table>
             </div>
           )}
+          </>}
         </>
       )}
 

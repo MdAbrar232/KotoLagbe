@@ -1,7 +1,6 @@
+import ReportButton from "../reporting/ReportButton.jsx";
 import { useState } from "react";
 
-const amounts = new Intl.NumberFormat("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const dates = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 export function RequestError({ error, onRetry, onSignIn }) {
   if (!error) return null;
@@ -23,7 +22,7 @@ export function LoadState({ lists, onSignIn, children }) {
   return children;
 }
 
-export function LocationDirectory({ locations }) {
+export function LocationDirectory({ locations, token, onSignIn }) {
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
   const matches = locations.filter((stop) => (stop.name + " " + stop.area).toLowerCase().includes(query));
@@ -48,39 +47,10 @@ export function LocationDirectory({ locations }) {
               <div><dt>Latitude</dt><dd>{stop.latitude.toFixed(6)}</dd></div>
               <div><dt>Longitude</dt><dd>{stop.longitude.toFixed(6)}</dd></div>
             </dl>
+            <ReportButton type="location" id={stop.id} label={stop.name} token={token} onSignIn={onSignIn} />
           </li>
         ))}
       </ul>
     </>
-  );
-}
-
-export function FareRows({ fares, locations, modes }) {
-  const stops = new Map(locations.map((stop) => [stop.id, stop]));
-  const modeNames = new Map(modes.map((mode) => [mode.id, mode.name]));
-  return (
-    <ul className="tr-fares">
-      {fares.map((fare) => {
-        const origin = stops.get(fare.origin);
-        const destination = stops.get(fare.destination);
-        return (
-          <li key={fare.id}>
-            <div className="tr-trip">
-              <p className="tr-meta">
-                <strong>{modeNames.get(fare.transport_mode) ?? "Mode #" + fare.transport_mode}</strong>
-                <time dateTime={fare.submitted_at}>{dates.format(new Date(fare.submitted_at))}</time>
-              </p>
-              <p className="tr-route">
-                <span>{origin?.name ?? "Location #" + fare.origin}</span>
-                <span className="tr-direction" aria-hidden="true">→</span><span className="tr-sr">to</span>
-                <span>{destination?.name ?? "Location #" + fare.destination}</span>
-              </p>
-              {origin && destination && <p className="tr-areas">{origin.area} → {destination.area}</p>}
-            </div>
-            <strong className="tr-price">৳{amounts.format(Number(fare.fare))}</strong>
-          </li>
-        );
-      })}
-    </ul>
   );
 }

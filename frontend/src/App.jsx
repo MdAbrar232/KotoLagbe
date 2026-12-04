@@ -494,6 +494,8 @@ function App() {
         selectedLocationId !== null && (
           <LocationDetails
             locationId={selectedLocationId}
+            token={accessToken}
+            onSignIn={() => openPage("login")}
             onBack={() => openPage("details")}
             onOpenPlace={openPlace}
           />

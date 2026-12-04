@@ -3,6 +3,7 @@ from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import ProtectedError
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from rest_framework import mixins, status, viewsets
@@ -11,6 +12,7 @@ from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from transport.routing import route_problem
 from transport.models import (
     FareStatus,
     FareSubmission,
@@ -289,6 +291,8 @@ class FareAdminViewSet(
     queryset = FareSubmission.objects.select_related(
         "origin",
         "destination",
+        "origin_place",
+        "destination_place",
         "transport_mode",
         "submitted_by",
     ).all()
@@ -302,6 +306,8 @@ class FareAdminViewSet(
         "origin__area",
         "destination__name",
         "destination__area",
+        "origin_place__name", "origin_place__area",
+        "destination_place__name", "destination_place__area",
         "transport_mode__name",
         "submitted_by__username",
     ]
@@ -317,54 +323,23 @@ class FareAdminViewSet(
 
         return queryset
 
+    @transaction.atomic
     def _set_status(self, request, value):
-        fare = self.get_object()
-        fare.status = value
-        fare.save(update_fields=["status"])
-
-        record_activity(
-            request,
-            value,
-            "fare submission",
-            fare,
-            f"{value.title()} fare submission #{fare.pk}",
-        )
-
+        fare = get_object_or_404(FareSubmission.objects.select_for_update(), pk=self.kwargs["pk"])
+        if value == FareStatus.APPROVED:
+            problem = route_problem(fare.origin_object, fare.destination_object, fare.transport_mode)
+            if problem:
+                return Response({"detail": problem}, status=status.HTTP_400_BAD_REQUEST)
+        if fare.status != value:
+            fare.status = value
+            fare.save(update_fields=["status"])
+            record_activity(request, value, "fare submission", fare,
+                            f"{value.title()} fare submission #{fare.pk}")
         return Response(self.get_serializer(fare).data)
 
-    
     @action(detail=True, methods=["post"])
     def approve(self, request, pk=None):
-        fare = self.get_object()
-
-        if fare.origin_id == fare.destination_id:
-            return Response(
-                {"detail": "Origin and destination must be different."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        if (
-            fare.origin.status != "approved"
-            or fare.destination.status != "approved"
-        ):
-            return Response(
-                {
-                    "detail": (
-                        "Both origin and destination must be approved "
-                        "before approving this fare."
-                    )
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        if not fare.transport_mode.is_active:
-            return Response(
-                {"detail": "The selected transport mode is inactive."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
         return self._set_status(request, FareStatus.APPROVED)
-
 
     @action(detail=True, methods=["post"])
     def reject(self, request, pk=None):

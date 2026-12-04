@@ -103,17 +103,18 @@ class TransportModeAdminSerializer(serializers.ModelSerializer):
 
 
 class FareAdminSerializer(serializers.ModelSerializer):
+    fare = serializers.DecimalField(source="fare_amount", max_digits=10, decimal_places=2, read_only=True)
     origin_name = serializers.CharField(
-        source="origin.name", read_only=True
+        source="origin_object.name", read_only=True
     )
     origin_area = serializers.CharField(
-        source="origin.area", read_only=True
+        source="origin_object.area", read_only=True
     )
     destination_name = serializers.CharField(
-        source="destination.name", read_only=True
+        source="destination_object.name", read_only=True
     )
     destination_area = serializers.CharField(
-        source="destination.area", read_only=True
+        source="destination_object.area", read_only=True
     )
     transport_mode_name = serializers.CharField(
         source="transport_mode.name", read_only=True
@@ -123,8 +124,8 @@ class FareAdminSerializer(serializers.ModelSerializer):
     class Meta:
         model = FareSubmission
         fields = [
-            "id", "origin", "origin_name", "origin_area",
-            "destination", "destination_name", "destination_area",
+            "id", "origin", "origin_place", "origin_name", "origin_area",
+            "destination", "destination_place", "destination_name", "destination_area", "route_notes",
             "transport_mode", "transport_mode_name", "fare",
             "submitted_by", "contributor", "submitted_at", "status",
         ]
