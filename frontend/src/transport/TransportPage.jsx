@@ -1,519 +1,178 @@
-
-import { useEffect, useId, useState } from "react";
+import { useState } from "react";
 import Login from "../login.jsx";
-import { emptyRoute, transportRequest } from "./api.js";
-import { useTransportList } from "./useTransportList.js";
-import {
-  FareRows,
-  LoadState,
-  LocationDirectory,
-  RequestError,
-} from "./TransportShared.jsx";
-import "./Transport.css";
+import { apiRequest } from "../services/api.js";
+import { useApiData } from "../services/useApiData.js";
+import { LoadState, LocationDirectory, RequestError } from "./TransportShared.jsx";
 import TransportMap from "./TransportMap.jsx";
+import "./Transport.css";
 
-const sections = [
-  ["transport", "Find fares"],
-  ["transport-locations", "Locations"],
-  ["transport-submit", "Submit a fare"],
-];
+const sections = [["approved", "Find fares"], ["community", "Community submissions"],
+  ["submit", "Submit a route"], ["locations", "Locations"]];
+const blankRoute = { origin: "", destination: "", mode: "" };
+const currency = new Intl.NumberFormat("en-BD", { style: "currency", currency: "BDT" });
 
-function RouteFields({
-  route,
-  setRoute,
-  locations,
-  modes,
-  required = false,
-}) {
-  const prefix = useId();
-
-  function change(field, value) {
-    setRoute((previous) => {
-      const next = { ...previous, [field]: value };
-
-      if (field === "origin" && value === next.destination) {
-        next.destination = "";
-      }
-
-      return next;
-    });
+function routeFields(route) {
+  const fields = {};
+  for (const side of ["origin", "destination"]) {
+    if (!route[side]) continue;
+    const [type, id] = route[side].split(":");
+    fields[type === "place" ? side + "_place" : side] = Number(id);
   }
-
-  return (
-    <div className="tr-fields">
-      <div className="tr-field">
-        <label htmlFor={prefix + "-from"}>From</label>
-
-        <select
-          id={prefix + "-from"}
-          required={required}
-          value={route.origin}
-          onChange={(e) => change("origin", e.target.value)}
-        >
-          <option value="">
-            {required ? "Choose origin" : "All origins"}
-          </option>
-
-          {locations.map((stop) => (
-            <option key={stop.id} value={stop.id}>
-              {stop.name} · {stop.area}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="tr-field">
-        <label htmlFor={prefix + "-to"}>To</label>
-
-        <select
-          id={prefix + "-to"}
-          required={required}
-          value={route.destination}
-          onChange={(e) => change("destination", e.target.value)}
-        >
-          <option value="">
-            {required ? "Choose destination" : "All destinations"}
-          </option>
-
-          {locations.map((stop) => (
-            <option
-              key={stop.id}
-              value={stop.id}
-              disabled={String(stop.id) === route.origin}
-            >
-              {stop.name} · {stop.area}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="tr-field">
-        <label htmlFor={prefix + "-mode"}>Transport mode</label>
-
-        <select
-          id={prefix + "-mode"}
-          required={required}
-          value={route.transport_mode}
-          onChange={(e) => change("transport_mode", e.target.value)}
-        >
-          <option value="">
-            {required ? "Choose mode" : "All modes"}
-          </option>
-
-          {modes.map((mode) => (
-            <option key={mode.id} value={mode.id}>
-              {mode.name}
-            </option>
-          ))}
-        </select>
-      </div>
-    </div>
-  );
+  if (route.mode) fields.transport_mode = Number(route.mode);
+  return fields;
 }
 
-function FareFinder({
-  route,
-  setRoute,
-  locations,
-  modes,
-  places,
-  onOpenPlace,
-}) {
-  const filters = new URLSearchParams(
-    Object.entries(route).filter(([, value]) => value !== "")
-  ).toString();
-
-  const list = useTransportList(
-    filters ? "fares/?" + filters : "fares/"
-  );
-
-  function selectLocation(location) {
-    const selectedId = String(location.id);
-
-    setRoute((previous) => {
-      // Select the origin first.
-      if (!previous.origin) {
-        return { ...previous, origin: selectedId };
-      }
-
-      // Select a different destination second.
-      if (!previous.destination) {
-        if (previous.origin === selectedId) return previous;
-
-        return { ...previous, destination: selectedId };
-      }
-
-      // If both are selected, start a new route.
-      return {
-        ...previous,
-        origin: selectedId,
-        destination: "",
-      };
-    });
-  }
-
-  return (
-    <div className="tr-finder">
-      <section
-        className="tr-panel tr-route-panel"
-        aria-label="Route filters"
-      >
-        <div className="tr-heading">
-          <h2>Choose a route</h2>
-
-          {filters && (
-            <button
-              type="button"
-              className="tr-link"
-              onClick={() => setRoute(emptyRoute)}
-            >
-              Clear filters
-            </button>
-          )}
-        </div>
-
-        <RouteFields
-          route={route}
-          setRoute={setRoute}
-          locations={locations}
-          modes={modes}
-        />
-      </section>
-
-      <section
-        className="tr-panel"
-        aria-label="Map location selector"
-      >
-        <div className="tr-heading">
-          <h2>Explore locations on map</h2>
-        </div>
-
-        <p className="tr-note">
-          Click a location marker to select your origin, then click
-          another location marker to select your destination.
-          Place markers can be opened to view their details.
-        </p>
-
-        <TransportMap
-          locations={locations}
-          places={places}
-          onSelectLocation={selectLocation}
-          onOpenPlace={onOpenPlace}
-        />
-      </section>
-
-      <section
-        className="tr-results"
-        aria-label="Approved fares"
-      >
-        <div className="tr-heading">
-          <h2>
-            Approved fares
-            {!list.loading && !list.error && (
-              <span className="tr-result-count">
-                {list.rows.length}
-              </span>
-            )}
-          </h2>
-
-          <button
-            type="button"
-            className="tr-quiet"
-            disabled={list.loading}
-            onClick={list.reload}
-          >
-            Refresh fares
-          </button>
-        </div>
-
-        <LoadState lists={[list]}>
-          {list.rows.length ? (
-            <FareRows
-              fares={list.rows}
-              locations={locations}
-              modes={modes}
-            />
-          ) : (
-            <p className="tr-empty">
-              {filters
-                ? "No approved fares match this route."
-                : "No fares have been approved yet."}
-            </p>
-          )}
-        </LoadState>
-      </section>
-    </div>
-  );
+function EndpointSelect({ name, value, exclude, stops, places, onChange }) {
+  return <label className="tr-field">{name}
+    <select value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="">Choose {name.toLowerCase()}</option>
+      {[[ "location", "Transport locations", stops ], [ "place", "Places", places ]].map(([type, group, rows]) =>
+        <optgroup key={type} label={group}>{rows.map((row) => {
+          const key = type + ":" + row.id;
+          return <option value={key} disabled={exclude === key} key={key}>{row.name} · {row.area}</option>;
+        })}</optgroup>)}
+    </select>
+  </label>;
 }
 
-function FareForm({
-  route,
-  setRoute,
-  locations,
-  modes,
-  token,
-  onSignIn,
-}) {
-  const [amount, setAmount] = useState("");
+function Contributions({ list, token, onSignIn, community, refresh }) {
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState(null);
+
+  async function vote(row) {
+    setBusy(row.id); setError(null);
+    try {
+      await apiRequest("/transport/fares/" + row.id + "/votes/", { method: row.has_voted ? "DELETE" : "POST", token });
+      refresh();
+    } catch (failure) { setError(failure); }
+    finally { setBusy(null); }
+  }
+
+  return <section className="tr-panel" aria-label={community ? "Community submissions" : "Approved fares"}>
+    <div className="tr-heading"><h2>{community ? "Community submissions" : "Approved fares"}</h2>
+      <button className="tr-link" onClick={refresh}>Refresh</button></div>
+    <RequestError error={error} onSignIn={onSignIn} />
+    <LoadState lists={[list]} onSignIn={onSignIn}>
+      {list.rows.length === 0 && <p className="tr-empty">No matching route submissions.</p>}
+      <ul className="tr-fares">{list.rows.map((row) => <li key={row.id}>
+        <div className="tr-trip">
+          <p className="tr-meta">{row.mode_name} · {row.status} · {new Date(row.submitted_at).toLocaleDateString()}</p>
+          <p className="tr-route">{row.origin_endpoint.name} ({row.origin_endpoint.type}) → {row.destination_endpoint.name} ({row.destination_endpoint.type})</p>
+          {row.route_notes && <p>{row.route_notes}</p>}
+          {community && <div className="report-controls"><span>{row.vote_count} {row.vote_count === 1 ? "vote" : "votes"}</span>
+            {token ? row.can_vote
+              ? <button className="tr-link" disabled={busy !== null} onClick={() => vote(row)}>{row.has_voted ? "Remove vote" : "Upvote"}</button>
+              : <span>Your submission</span>
+              : <button className="tr-link" onClick={onSignIn}>Sign in to upvote</button>}
+          </div>}
+        </div>
+        <strong className="tr-price">{Number(row.fare) === 0 ? "Free" : currency.format(row.fare)}</strong>
+      </li>)}</ul>
+    </LoadState>
+  </section>;
+}
+
+function SubmitRoute({ token, route, mode, onSaved, onSignIn }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [receipt, setReceipt] = useState(null);
-
   async function submit(event) {
     event.preventDefault();
-
-    if (busy) return;
-
-    setError(null);
-    setReceipt(null);
-
-    if (route.origin === route.destination) {
-      setError(new Error("Choose a different destination."));
-      return;
-    }
-
-    setBusy(true);
-
+    if (!mode || !route.origin || !route.destination || busy) return;
+    const fields = new FormData(event.currentTarget);
+    setError(null); setBusy(true);
     try {
-      const saved = await transportRequest("fares/", {
-        method: "POST",
-        token,
-        body: {
-          origin: Number(route.origin),
-          destination: Number(route.destination),
-          transport_mode: Number(route.transport_mode),
-          fare: amount,
-        },
-      });
-
-      setReceipt(saved);
-      setAmount("");
-    } catch (failure) {
-      setError(failure);
-    } finally {
-      setBusy(false);
-    }
+      const row = await apiRequest("/transport/fares/", { method: "POST", token, body: {
+        ...routeFields(route), route_notes: fields.get("notes"), fare: mode.free ? "0.00" : fields.get("fare"),
+      } });
+      onSaved(row);
+    } catch (failure) { setError(failure); }
+    finally { setBusy(false); }
   }
-
-  if (locations.length < 2 || !modes.length) {
-    return (
-      <p className="tr-empty">
-        A fare needs two different locations and a transport mode.
-        Check back when those are available.
-      </p>
-    );
-  }
-
-  return (
-    <form className="tr-panel tr-submission" onSubmit={submit}>
-      <div className="tr-heading">
-        <h2>Report what you paid</h2>
-      </div>
-
-      <fieldset className="tr-fieldset" disabled={busy}>
-        <RouteFields
-          route={route}
-          setRoute={setRoute}
-          locations={locations}
-          modes={modes}
-          required
-        />
-
-        <label className="tr-field tr-amount">
-          Fare paid (BDT)
-
-          <input
-            type="number"
-            inputMode="decimal"
-            min="0.01"
-            max="99999999.99"
-            step="0.01"
-            required
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-        </label>
-
-        <p className="tr-note">
-          Staff review each fare before it appears in the public list.
-        </p>
-
-        <button className="tr-primary" type="submit">
-          {busy ? "Submitting…" : "Submit fare"}
-        </button>
-      </fieldset>
-
-      <RequestError error={error} onSignIn={onSignIn} />
-
-      {receipt && (
-        <p className="tr-alert tr-success" role="status">
-          Fare #{receipt.id} submitted for staff review.
-        </p>
-      )}
-    </form>
-  );
+  if (!token) return <button className="tr-primary" onClick={onSignIn}>Sign in to submit a route</button>;
+  return <form className="tr-panel tr-submission" onSubmit={submit}>
+    <h2>Share your route</h2>
+    {mode?.free ? <p>Walking fare: free</p> : <label className="tr-field">Fare paid (BDT)
+      <input name="fare" type="number" step=".01" min=".01" max="99999999.99" required /></label>}
+    <label className="tr-field">Route notes (optional)
+      <textarea name="notes" rows={2} maxLength={500} placeholder="Boarding point, landmarks or directions" /></label>
+    <button type="submit" className="tr-primary" disabled={busy || !mode}>{busy ? "Submitting…" : "Submit route"}</button>
+    <RequestError error={error} onSignIn={onSignIn} />
+  </form>;
 }
 
-export default function TransportPage({
-  token,
-  onSignedIn,
-  onRegister,
-  onBack,
-  onOpenPlace,
-}) {
-  const [page, setPage] = useState("transport");
-  const [route, setRoute] = useState(emptyRoute);
-  const [showLogin, setShowLogin] = useState(false);
-  const [places, setPlaces] = useState([]);
+export default function TransportPage({ token, onSignedIn, onRegister, onBack, onOpenPlace }) {
+  const [page, setPage] = useState("approved");
+  const [route, setRoute] = useState(blankRoute);
+  const [login, setLogin] = useState(false);
+  const [notice, setNotice] = useState("");
+  const stops = useApiData("/transport/locations/");
+  const places = useApiData("/places/");
+  const modes = useApiData("/transport/modes/");
+  const complete = Boolean(route.origin && route.destination);
+  const pair = route.origin.split(":")[0] + "-" + route.destination.split(":")[0];
+  const options = complete ? modes.rows.filter((mode) => mode.endpoint_pairs.includes(pair)) : [];
+  const mode = options.find((option) => String(option.id) === route.mode);
+  const fields = routeFields({ ...route, mode: mode ? route.mode : "" });
+  const query = new URLSearchParams(fields).toString();
+  const listing = page === "community" ? "/transport/fares/community/" : "/transport/fares/";
+  const list = useApiData(["community", "approved"].includes(page) ? listing + "?" + query : null, token);
+  const summary = useApiData(page === "approved" && complete ? "/transport/fares/summary/?" + query : null);
+  const signIn = () => setLogin(true);
 
-  const directory = page === "transport-locations";
-  const submit = page === "transport-submit";
-  const guestPrompt = submit && !token;
-
-  const locations = useTransportList(
-    guestPrompt || showLogin ? null : "locations/"
-  );
-
-  const modes = useTransportList(
-    directory || guestPrompt || showLogin ? null : "modes/"
-  );
-
-  const lists = directory ? [locations] : [locations, modes];
-
-  const onSignIn = () => setShowLogin(true);
-
-  // Load approved places for the map.
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function fetchPlaces() {
-      try {
-        const response = await fetch(
-          "http://127.0.0.1:8000/api/places/",
-          { signal: controller.signal }
-        );
-
-        if (!response.ok) {
-          throw new Error("Could not load places.");
-        }
-
-        const data = await response.json();
-
-        setPlaces(
-          Array.isArray(data) ? data : data.results || []
-        );
-      } catch (error) {
-        if (error.name !== "AbortError") {
-          console.error("Could not load map places:", error);
-        }
-      }
-    }
-
-    fetchPlaces();
-
-    return () => controller.abort();
-  }, []);
-
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
-
-  if (showLogin) {
-    return (
-      <div className="tr-login">
-        <button
-          type="button"
-          className="tr-back"
-          onClick={() => setShowLogin(false)}
-        >
-          <span aria-hidden="true">←</span> Back to transport
-        </button>
-
-        <Login
-          initialUsername={localStorage.getItem("username") || ""}
-          onLoginSuccess={(data) => {
-            setShowLogin(false);
-            onSignedIn(data);
-          }}
-          onSwitchToRegister={onRegister}
-        />
-      </div>
-    );
+  function changeEnd(side, key) {
+    setRoute((old) => ({ ...old, [side]: key, mode: "" }));
   }
+  function selectMarker(type, id) {
+    const key = type + ":" + id;
+    if (!route.origin || route.destination) setRoute({ origin: key, destination: "", mode: "" });
+    else if (key !== route.origin) changeEnd("destination", key);
+  }
+  function refresh() { list.reload(); summary.reload(); }
 
-  return (
-    <section className="tr-page tr-public" aria-label="Transport">
-      <button type="button" className="tr-back" onClick={onBack}>
-        <span aria-hidden="true">←</span> Back to places
-      </button>
+  if (login) return <section className="tr-login">
+    <button className="tr-back" onClick={() => setLogin(false)}>← Back to transport</button>
+    <Login initialUsername={localStorage.getItem("username") || ""} onSwitchToRegister={onRegister}
+      onLoginSuccess={(data) => { setLogin(false); onSignedIn(data); }} />
+  </section>;
 
-      <header className="tr-header">
-        <h1>Transport fares</h1>
-        <p>Find what riders paid between stops in Dhaka.</p>
-      </header>
-
-      <nav className="tr-sections" aria-label="Transport sections">
-        {sections.map(([value, label]) => (
-          <button
-            type="button"
-            key={value}
-            aria-pressed={page === value}
-            onClick={() => setPage(value)}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-
-      {guestPrompt ? (
-        <div className="tr-panel tr-submission">
-          <h2>Submit a fare</h2>
-          <p className="tr-note">
-            Sign in to report the fare you paid.
-          </p>
-          <button
-            className="tr-primary"
-            type="button"
-            onClick={onSignIn}
-          >
-            Sign in to submit
-          </button>
+  return <section className="tr-page" aria-label="Transport">
+    <button className="tr-back" onClick={onBack}>← Back to places</button>
+    <header className="tr-header"><h1>Transport routes and fares</h1></header>
+    <nav className="tr-sections" aria-label="Transport sections">{sections.map(([key, label]) =>
+      <button key={key} aria-pressed={page === key} onClick={() => { setPage(key); setNotice(""); }}>{label}</button>)}</nav>
+    {notice && <p role="status">{notice}</p>}
+    {page === "locations" ? <LoadState lists={[stops]} onSignIn={signIn}>
+      <section className="tr-panel"><h2>Transport locations</h2>
+        <LocationDirectory locations={stops.rows} token={token} onSignIn={signIn} /></section>
+    </LoadState> : <LoadState lists={[stops, places, modes]} onSignIn={signIn}>
+      <section className="tr-panel tr-route-panel"><div className="tr-heading"><h2>Choose a route</h2>
+        <button className="tr-link" onClick={() => setRoute(blankRoute)}>Clear route</button></div>
+        <div className="tr-fields">
+          <EndpointSelect name="Origin" value={route.origin} exclude={route.destination} stops={stops.rows} places={places.rows}
+            onChange={(key) => changeEnd("origin", key)} />
+          <EndpointSelect name="Destination" value={route.destination} exclude={route.origin} stops={stops.rows} places={places.rows}
+            onChange={(key) => changeEnd("destination", key)} />
+          <label className="tr-field">Transport mode
+            <select disabled={!complete} value={mode ? route.mode : ""} onChange={(e) => setRoute({ ...route, mode: e.target.value })}>
+              <option value="">{page === "submit" ? "Choose a mode" : "All compatible modes"}</option>
+              {options.map((opt) => <option key={opt.id} value={opt.id}>{opt.name}</option>)}
+            </select></label>
         </div>
-      ) : (
-        <LoadState lists={lists} onSignIn={onSignIn}>
-          {directory && (
-            <section className="tr-panel">
-              <div className="tr-heading">
-                <h2>Transport locations</h2>
-              </div>
-
-              <LocationDirectory locations={locations.rows} />
-            </section>
-          )}
-
-          {page === "transport" && (
-            <FareFinder
-              route={route}
-              setRoute={setRoute}
-              locations={locations.rows}
-              modes={modes.rows}
-              places={places}
-              onOpenPlace={onOpenPlace}
-            />
-          )}
-
-          {submit && (
-            <FareForm
-              route={route}
-              setRoute={setRoute}
-              locations={locations.rows}
-              modes={modes.rows}
-              token={token}
-              onSignIn={onSignIn}
-            />
-          )}
-        </LoadState>
-      )}
-    </section>
-  );
+        {complete && !options.length && <p>No active modes serve this route.</p>}
+      </section>
+      {page === "approved" && <section className="tr-panel"><h2>Route map</h2>
+        <p>Select an origin marker, then a destination marker. Places without coordinates remain available in the lists.</p>
+        <TransportMap locations={stops.rows} places={places.rows} onSelectEndpoint={selectMarker} onOpenPlace={onOpenPlace} />
+        {complete && <LoadState lists={[summary]}><h3>Fare summary</h3>
+          {summary.data?.transport_options?.length ? <ul>{summary.data.transport_options.map((row) =>
+            <li key={row.transport_mode}>{row.transport_mode}: average {currency.format(row.average_fare)}
+              {" · "}{currency.format(row.minimum_fare)} – {currency.format(row.maximum_fare)} ({row.submission_count})</li>)}</ul>
+            : <p>No approved fares for this route yet.</p>}
+        </LoadState>}
+      </section>}
+      {page === "submit" ? <SubmitRoute token={token} route={route} mode={mode} onSignIn={signIn}
+        onSaved={(row) => { setPage("community"); list.reload(); setNotice("Route #" + row.id + " submitted for approval."); }} />
+        : <Contributions list={list} token={token} onSignIn={signIn} community={page === "community"} refresh={refresh} />}
+    </LoadState>}
+  </section>;
 }

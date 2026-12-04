@@ -144,3 +144,10 @@ REST_FRAMEWORK = {
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ],
 }
+
+# Community fare approval and compatibility for any extra, locally named modes.
+FARE_APPROVAL_THRESHOLD = int(os.getenv("FARE_APPROVAL_THRESHOLD", "5"))
+if FARE_APPROVAL_THRESHOLD < 1:
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured("FARE_APPROVAL_THRESHOLD must be at least 1.")
+TRANSPORT_EXTRA_MODE_RULES = {}

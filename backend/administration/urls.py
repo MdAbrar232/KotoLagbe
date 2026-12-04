@@ -20,9 +20,11 @@ from .views import (
 )
 from .review_views import PlaceReviewModerationViewSet
 from .permissions import IsAdmin
+from .reports import AdminReports
 
 
 router = DefaultRouter()
+router.register("reports", AdminReports, basename="admin-reports")
 
 router.register("places", PlaceAdminViewSet, basename="admin-places")
 router.register("users", UserAdminViewSet, basename="admin-users")
@@ -66,6 +68,7 @@ class AdminAPIRootView(APIView):
 
     def get(self, request, *args, **kwargs):
         return Response({
+            "reports": reverse("admin-reports-list", request=request),
             "stats": reverse("admin-stats", request=request),
             "places": reverse("admin-places-list", request=request),
             "users": reverse("admin-users-list", request=request),

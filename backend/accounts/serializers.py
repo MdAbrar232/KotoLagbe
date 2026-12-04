@@ -207,15 +207,16 @@ class LocationSubmissionSerializer(serializers.ModelSerializer):
 
 
 class FareSubmissionHistorySerializer(serializers.ModelSerializer):
+    fare = serializers.DecimalField(source="fare_amount", max_digits=10, decimal_places=2, read_only=True)
     type = serializers.SerializerMethodField()
 
     origin_name = serializers.CharField(
-        source="origin.name",
+        source="origin_object.name",
         read_only=True,
     )
 
     destination_name = serializers.CharField(
-        source="destination.name",
+        source="destination_object.name",
         read_only=True,
     )
 
@@ -230,8 +231,10 @@ class FareSubmissionHistorySerializer(serializers.ModelSerializer):
             "type",
             "id",
             "origin",
+            "origin_place",
             "origin_name",
             "destination",
+            "destination_place",
             "destination_name",
             "transport_mode",
             "transport_mode_name",

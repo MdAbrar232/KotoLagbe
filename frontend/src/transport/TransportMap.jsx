@@ -1,4 +1,5 @@
 
+import { useRef } from "react";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
 
@@ -126,9 +127,16 @@ function getValidCoordinates(item) {
 export default function TransportMap({
   locations = [],
   places = [],
-  onSelectLocation,
+  onSelectEndpoint,
   onOpenPlace,
 }) {
+  const mapRef = useRef(null);
+
+  function chooseEndpoint(type, id) {
+    onSelectEndpoint(type, id);
+    mapRef.current?.closePopup();
+  }
+
   const validLocations = locations
     .map((location) => ({
       ...location,
@@ -146,6 +154,7 @@ export default function TransportMap({
   return (
     <div className="transport-map">
       <MapContainer
+        ref={mapRef}
         center={[23.8103, 90.4125]}
         zoom={12}
         scrollWheelZoom={true}
@@ -164,6 +173,8 @@ export default function TransportMap({
         {validLocations.map((location) => (
           <Marker
             key={`location-${location.id}`}
+            title={location.name}
+            alt={location.name}
             position={location.coordinates}
             icon={locationIcon}
           >
@@ -177,10 +188,10 @@ export default function TransportMap({
 
                 {location.area && <p>{location.area}</p>}
 
-                {onSelectLocation && (
+                {onSelectEndpoint && (
                   <button
                     type="button"
-                    onClick={() => onSelectLocation(location)}
+                    onClick={() => chooseEndpoint("location", location.id)}
                   >
                     Select as route stop
                   </button>
@@ -194,6 +205,8 @@ export default function TransportMap({
         {validPlaces.map((place) => (
           <Marker
             key={`place-${place.id}`}
+            title={place.name}
+            alt={place.name}
             position={place.coordinates}
             icon={createPlaceIcon(place.category)}
           >
@@ -217,6 +230,11 @@ export default function TransportMap({
                   </p>
                 )}
 
+                {onSelectEndpoint && (
+                  <button type="button" onClick={() => chooseEndpoint("place", place.id)}>
+                    Select as route endpoint
+                  </button>
+                )}
                 {onOpenPlace && (
                   <button
                     type="button"

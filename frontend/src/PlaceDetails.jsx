@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import "./PlaceDetails.css";
+import ReportButton from "./reporting/ReportButton.jsx";
 import CommunityPricing from "./CommunityPricing.jsx";
 
 const API_URL = "http://127.0.0.1:8000/api/places";
@@ -530,6 +531,7 @@ function PlaceDetails({
         </div>
 
         <h1>{place.name}</h1>
+        <ReportButton type="place" id={place.id} label={place.name} token={accessToken} onSignIn={onSignIn} />
 
         <p className="details-address">
           {place.address || place.area}
@@ -630,6 +632,7 @@ function PlaceDetails({
                   {photo.caption && (
                     <figcaption>{photo.caption}</figcaption>
                   )}
+                  <ReportButton type="photo" id={photo.id} label={photo.caption || "photo"} token={accessToken} onSignIn={onSignIn} />
                 </figure>
               ))}
             </div>
@@ -776,6 +779,7 @@ function PlaceDetails({
                   </div>
 
                   {item.description && <p>{item.description}</p>}
+                  <ReportButton type="item" id={item.id} label={item.name} token={accessToken} onSignIn={onSignIn} />
 
                   {accessToken ? (
                     <form

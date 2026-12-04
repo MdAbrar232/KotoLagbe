@@ -6,6 +6,10 @@ from places.models import Place
 from transport.models import Location, TransportMode
 
 
+from django.test import override_settings
+
+
+@override_settings(TRANSPORT_EXTRA_MODE_RULES={"Test bus": ["location-location"]})
 class AdministrationWorkflowTests(APITestCase):
     @classmethod
     def setUpTestData(cls):

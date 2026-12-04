@@ -111,8 +111,8 @@ class SubmissionHistoryView(APIView):
         fare_rows = FareSubmission.objects.filter(
             submitted_by=user
         ).select_related(
-            "origin",
-            "destination",
+            "origin", "origin_place",
+            "destination", "destination_place",
             "transport_mode",
         )
 
