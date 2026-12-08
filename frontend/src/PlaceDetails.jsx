@@ -32,6 +32,8 @@ function formatMoney(value) {
 function PlaceDetails({
   placeId,
   onBack,
+  onOpenLocation,
+  onOpenPlace,
   accessToken,
   isFavorite,
   onToggleFavorite,
@@ -134,21 +136,23 @@ function PlaceDetails({
         }
 
         if (accessToken) {
-          const [ownReviewResponse, ownPhotosResponse] =
-            await Promise.all([
-              fetch(`${API_URL}/${placeId}/reviews/mine/`, {
-                headers: {
-                  Authorization: `Bearer ${accessToken}`,
-                },
-                signal: controller.signal,
-              }),
-              fetch(`${API_URL}/${placeId}/photos/mine/`, {
-                headers: {
-                  Authorization: `Bearer ${accessToken}`,
-                },
-                signal: controller.signal,
-              }),
-            ]);
+          const [
+            ownReviewResponse,
+            ownPhotosResponse,
+          ] = await Promise.all([
+            fetch(`${API_URL}/${placeId}/reviews/mine/`, {
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+              },
+              signal: controller.signal,
+            }),
+            fetch(`${API_URL}/${placeId}/photos/mine/`, {
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+              },
+              signal: controller.signal,
+            }),
+          ]);
 
           if (ownReviewResponse.ok) {
             const ownData = await ownReviewResponse.json();
@@ -478,19 +482,11 @@ function PlaceDetails({
 
       setMyReview(data);
 
-      if (data.status === "approved") {
-        setReviewMessage(
-          isEditing
-            ? "Your review has been updated."
-            : "Your review has been submitted and is now visible."
-        );
-      } else {
-        setReviewMessage(
-          isEditing
-            ? "Your review has been updated and sent for moderation."
-            : "Your review has been submitted for moderation."
-        );
-      }
+      setReviewMessage(
+        isEditing
+          ? "Your review has been updated and sent for moderation."
+          : "Your review has been submitted for moderation."
+      );
 
       await refreshPlaceAndReviews();
     } catch (err) {
@@ -531,11 +527,29 @@ function PlaceDetails({
         </div>
 
         <h1>{place.name}</h1>
-        <ReportButton type="place" id={place.id} label={place.name} token={accessToken} onSignIn={onSignIn} />
+
+        <ReportButton
+          type="place"
+          id={place.id}
+          label={place.name}
+          token={accessToken}
+          onSignIn={onSignIn}
+        />
 
         <p className="details-address">
           {place.address || place.area}
         </p>
+
+        {/* Transport Location navigation */}
+        {place.location && place.location_name && (
+          <button
+            type="button"
+            className="location-link"
+            onClick={() => onOpenLocation?.(place.location)}
+          >
+            📍 {place.location_name} →
+          </button>
+        )}
 
         <div className="details-rating">
           {Number(place.review_count || 0) > 0 ? (
@@ -581,6 +595,57 @@ function PlaceDetails({
         <p className="details-description">
           {place.description || "No description available."}
         </p>
+
+        {/* Parent place navigation */}
+        {place.parent && place.parent_name && (
+          <div className="parent-place-section">
+            <span className="hierarchy-label">Located inside</span>
+
+            <button
+              type="button"
+              className="parent-place-link"
+              onClick={() => onOpenPlace?.(place.parent)}
+            >
+              ← {place.parent_name}
+            </button>
+          </div>
+        )}
+
+        {/* Child places */}
+        {place.children && place.children.length > 0 && (
+          <section className="child-places-section">
+            <div className="details-divider" />
+
+            <h2>Places inside {place.name}</h2>
+
+            <p className="reviews-intro">
+              Explore the individual places located within {place.name}.
+            </p>
+
+            <div className="child-places-grid">
+              {place.children.map((child) => (
+                <button
+                  type="button"
+                  className="child-place-card"
+                  key={child.id}
+                  onClick={() => onOpenPlace?.(child.id)}
+                >
+                  <div className="child-place-info">
+                    <span className="child-place-category">
+                      {child.category}
+                    </span>
+
+                    <h3>{child.name}</h3>
+
+                    <p>{child.address || child.area}</p>
+                  </div>
+
+                  <span className="child-place-arrow">→</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
         <div className="details-price">
           <span className="price-label">
@@ -632,7 +697,14 @@ function PlaceDetails({
                   {photo.caption && (
                     <figcaption>{photo.caption}</figcaption>
                   )}
-                  <ReportButton type="photo" id={photo.id} label={photo.caption || "photo"} token={accessToken} onSignIn={onSignIn} />
+
+                  <ReportButton
+                    type="photo"
+                    id={photo.id}
+                    label={photo.caption || "photo"}
+                    token={accessToken}
+                    onSignIn={onSignIn}
+                  />
                 </figure>
               ))}
             </div>
@@ -779,7 +851,14 @@ function PlaceDetails({
                   </div>
 
                   {item.description && <p>{item.description}</p>}
-                  <ReportButton type="item" id={item.id} label={item.name} token={accessToken} onSignIn={onSignIn} />
+
+                  <ReportButton
+                    type="item"
+                    id={item.id}
+                    label={item.name}
+                    token={accessToken}
+                    onSignIn={onSignIn}
+                  />
 
                   {accessToken ? (
                     <form
@@ -1116,8 +1195,8 @@ function PlaceDetails({
               </form>
 
               <p className="review-note">
-                Reviews submitted by normal users require moderator approval.
-                Administrator reviews are approved automatically.
+                Reviews are checked by moderators before appearing publicly.
+                Editing a review sends it for moderation again.
               </p>
             </>
           )}
