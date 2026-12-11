@@ -173,9 +173,8 @@ function Profile({ accessToken }) {
 
         <div className="profile-top-heading">
           <div>
-            <p className="profile-eyebrow">YOUR KOTOLAGBE SPACE</p>
             <h1>My Profile</h1>
-            <p>Manage your identity in the community.</p>
+            <p>Your details and profile settings.</p>
           </div>
 
           {!editing && (
@@ -197,9 +196,7 @@ function Profile({ accessToken }) {
 
         <div className="profile-card">
 
-          <div className="profile-cover">
-            <span>DISCOVER. CONNECT. EXPLORE.</span>
-          </div>
+          <div className="profile-cover" aria-hidden="true" />
 
           <div className="profile-main">
 
@@ -234,8 +231,8 @@ function Profile({ accessToken }) {
                 <div className="profile-form-grid">
 
                   <div className="profile-field">
-                    <label>Full name</label>
-                    <input
+                    <label htmlFor="profile-full-name">Full name</label>
+                    <input id="profile-full-name"
                       name="full_name"
                       value={form.full_name}
                       onChange={handleChange}
@@ -245,18 +242,18 @@ function Profile({ accessToken }) {
                   </div>
 
                   <div className="profile-field">
-                    <label>Username</label>
-                    <input value={profile.username} disabled />
+                    <label htmlFor="profile-username">Username</label>
+                    <input id="profile-username" value={profile.username} disabled />
                   </div>
 
                   <div className="profile-field">
-                    <label>Email address</label>
-                    <input value={profile.email} disabled />
+                    <label htmlFor="profile-email">Email address</label>
+                    <input id="profile-email" value={profile.email} disabled />
                   </div>
 
                   <div className="profile-field">
-                    <label>Gender</label>
-                    <select
+                    <label htmlFor="profile-gender">Gender</label>
+                    <select id="profile-gender"
                       name="gender"
                       value={form.gender}
                       onChange={handleChange}
@@ -272,8 +269,8 @@ function Profile({ accessToken }) {
                   </div>
 
                   <div className="profile-field full-width">
-                    <label>City / Location</label>
-                    <input
+                    <label htmlFor="profile-location">City / Location</label>
+                    <input id="profile-location"
                       name="location"
                       value={form.location}
                       onChange={handleChange}
@@ -283,8 +280,8 @@ function Profile({ accessToken }) {
                   </div>
 
                   <div className="profile-field full-width">
-                    <label>About me</label>
-                    <textarea
+                    <label htmlFor="profile-bio">About me</label>
+                    <textarea id="profile-bio"
                       name="bio"
                       value={form.bio}
                       onChange={handleChange}

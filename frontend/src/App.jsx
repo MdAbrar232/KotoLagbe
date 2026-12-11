@@ -3,6 +3,11 @@ import TransportPage from "./transport/TransportPage.jsx";
 import TransportDiscovery from "./transport/TransportDiscovery.jsx";
 import { useEffect, useState } from "react";
 import "./App.css";
+import Icon from "./Icon.jsx";
+import PlaceCard from "./PlaceCard.jsx";
+import cityCover from "./assets/guide/dhaka.webp";
+import cityCoverSmall from "./assets/guide/dhaka-small.webp";
+import kotolagbeMark from "./assets/kotolagbe-mark.png";
 import LocationDetails from "./LocationDetails";
 import PlaceDetails from "./PlaceDetails";
 import AdminPanel from "./AdminPanel";
@@ -12,17 +17,9 @@ import Register from "./register.jsx";
 
 const API_URL = "http://127.0.0.1:8000/api/places";
 
-function money(value) {
-  return `৳${Number(value).toLocaleString("en-BD", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
 function App() {
   const [places, setPlaces] = useState([]);
   const [favorites, setFavorites] = useState([]);
-  const [favoriteLoading, setFavoriteLoading] = useState(false);
   const [favoriteError, setFavoriteError] = useState("");
   const [favoriteBusyIds, setFavoriteBusyIds] = useState(new Set());
 
@@ -44,6 +41,7 @@ function App() {
     localStorage.getItem("access") || ""
   );
 
+  const [favoriteLoading, setFavoriteLoading] = useState(Boolean(accessToken));
   const [isStaff, setIsStaff] = useState(false);
   const [formUsername, setFormUsername] = useState("");
 
@@ -192,6 +190,7 @@ function App() {
   }
 
   function handleLoginSuccess(data) {
+    setFavoriteLoading(true);
     setAccessToken(data.access);
     setUsername(data.username);
     setPage("home");
@@ -216,13 +215,17 @@ function App() {
     setPage("home");
   }
 
+  function isFavoriteBusy(placeId) {
+    return Boolean(accessToken) && (favoriteLoading || favoriteBusyIds.has(placeId));
+  }
+
   async function toggleFavorite(place) {
     if (!accessToken) {
       setPage("login");
       return;
     }
 
-    if (favoriteBusyIds.has(place.id)) return;
+    if (isFavoriteBusy(place.id)) return;
 
     setFavoriteBusyIds((previous) => {
       const next = new Set(previous);
@@ -284,339 +287,259 @@ function App() {
     }
   }
 
-  // Reusable place card for homepage and favorites.
   function renderPlaceCard(place) {
-    const isFavorite = favoriteIds.has(place.id);
-    const isBusy = favoriteBusyIds.has(place.id);
-
     return (
-      <article
-        className="place-card"
-        key={place.id}
-        onClick={() => openPlace(place.id)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            openPlace(place.id);
-          }
-        }}
-        role="button"
-        tabIndex={0}
-      >
-        <div className="card-top">
-          <span className="category">{place.category}</span>
-          <span className="area">{place.area}</span>
-        </div>
-
-        <h3>{place.name}</h3>
-
-        <p className="address">
-          {place.address || place.area}
-        </p>
-
-        <p className="description">
-          {place.description || "Discover this place in Dhaka."}
-        </p>
-
-        <div className="card-rating">
-          {Number(place.review_count || 0) > 0
-            ? `★ ${Number(place.average_rating).toFixed(1)} (${place.review_count} reviews)`
-            : "No approved reviews yet"}
-        </div>
-
-        {/* Average spending per visit */}
-        <div className="card-footer">
-          <span className="price-label">
-            Average spending per visit
-          </span>
-
-          <strong>
-            {place.average_spend_per_visit != null
-              ? money(place.average_spend_per_visit)
-              : "Not available"}
-          </strong>
-        </div>
-
-        <button
-          type="button"
-          className={`favorite-toggle ${isFavorite ? "is-favorite" : ""}`}
-          disabled={isBusy}
-          aria-label={
-            isFavorite ? "Remove from favorites" : "Add to favorites"
-          }
-          onClick={(event) => {
-            event.stopPropagation();
-            toggleFavorite(place);
-          }}
-        >
-          {isBusy
-            ? "Saving..."
-            : isFavorite
-              ? "♥ Saved"
-              : "♡ Add to favorites"}
-        </button>
-      </article>
+      <PlaceCard key={place.id} place={place} isFavorite={favoriteIds.has(place.id)}
+        isBusy={isFavoriteBusy(place.id)} onOpen={openPlace} onFavorite={toggleFavorite} />
     );
   }
 
+  function navButton(target, label, icon, selected = activePage === target) {
+    return (
+      <button type="button" className="nav-page" aria-current={selected ? "page" : undefined}
+        onClick={() => openPage(target)}>
+        <Icon name={icon} />{label}
+      </button>
+    );
+  }
+
+  function showResults(event) {
+    event.preventDefault();
+    const heading = document.getElementById("places-title");
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "start" });
+  }
+
   return (
-    <main className="app">
-      <nav className="site-nav">
-        <button
-          className="brand-button"
-          onClick={() => openPage("home")}
-        >
-          KotoLagbe<span>?</span>
-        </button>
-
-        <div className="nav-actions">
-          {accessToken ? (
-            <>
-              <span className="welcome-user">
-                Hi, {username}
-              </span>
-
-              <button
-                className="nav-button"
-                onClick={() => openPage("favorites")}
-              >
-                Favorites
-              </button>
-
-              <button
-                className="nav-button"
-                onClick={() => openPage("profile")}
-              >
-                My Profile
-              </button>
-
-              {isStaff && (
-                <button
-                  className="nav-button"
-                  onClick={() => openPage("admin")}
-                >
-                  Admin Panel
-                </button>
-              )}
-
-              <button
-                className="nav-button"
-                onClick={handleLogout}
-              >
-                Log out
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                className="nav-button"
-                onClick={() => openPage("login")}
-              >
-                Sign in
-              </button>
-
-              <button
-                className="nav-button nav-button-primary"
-                onClick={() => openPage("register")}
-              >
-                Create account
-              </button>
-            </>
-          )}
+    <div className="app">
+      <a className="skip-link" href="#main-content">Skip to content</a>
+      <nav className="site-nav" aria-label="Main navigation">
+        <div className="nav-inner">
+          <button type="button" className="brand-button" aria-label="KotoLagbe? Home"
+            onClick={() => openPage("home")}>
+            <img src={kotolagbeMark} alt="" width="42" height="42" />
+            <span>KotoLagbe<span className="brand-punctuation">?</span></span>
+          </button>
+          <div className="city-nav">
+            {navButton("home", "Explore", "compass", ["home", "details", "location-details"].includes(activePage))}
+            {navButton("transport", "Transport", "route")}
+            {accessToken && navButton("favorites", "Favorites", "heart")}
+            {accessToken && navButton("profile", "My Profile", "user")}
+            {accessToken && isStaff && navButton("admin", "Admin Panel", "staff")}
+          </div>
+          <div className="nav-actions">
+            {accessToken ? (
+              <>
+                <span className="welcome-user" title={username}>Hi, {username}</span>
+                <button className="nav-button" onClick={handleLogout}>Log out</button>
+              </>
+            ) : (
+              <>
+                <button className="nav-button" aria-current={activePage === "login" ? "page" : undefined}
+                  onClick={() => openPage("login")}>Sign in</button>
+                <button className="nav-button nav-button-primary" aria-current={activePage === "register" ? "page" : undefined}
+                  onClick={() => openPage("register")}>Create account</button>
+              </>
+            )}
+          </div>
         </div>
       </nav>
 
-      {activePage === "admin" && isStaff && <AdminPanel />}
+      <main id="main-content" className="page-shell" tabIndex={-1}>
+        {activePage === "admin" && isStaff && <AdminPanel />}
 
-      {activePage === "profile" && accessToken && (
-        <Profile accessToken={accessToken} />
-      )}
-
-      {activePage === "favorites" && accessToken && (
-        <section className="favorites-page">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">YOUR COLLECTION</p>
-              <h2>My Favorites</h2>
-            </div>
-
-            <span className="count">
-              {favorites.length} saved
-            </span>
-          </div>
-
-          {favoriteLoading && (
-            <p className="message">Loading your favorites...</p>
-          )}
-
-          {favoriteError && (
-            <p className="message error">{favoriteError}</p>
-          )}
-
-          {!favoriteLoading &&
-            !favoriteError &&
-            favorites.length === 0 && (
-              <p className="message">
-                You haven't saved any places yet. Explore places and
-                add your favorites here.
-              </p>
-            )}
-
-          {!favoriteLoading && favorites.length > 0 && (
-            <div className="places-grid">
-              {favorites.map(renderPlaceCard)}
-            </div>
-          )}
-
-          <button
-            className="back-button"
-            onClick={() => openPage("home")}
-          >
-            ← Explore places
-          </button>
-        </section>
-      )}
-
-      {activePage === "details" && selectedPlaceId !== null && (
-        <PlaceDetails
-          placeId={selectedPlaceId}
-          onBack={() => openPage("home")}
-          onOpenLocation={openLocation}
-          onOpenPlace={openPlace}
-          accessToken={accessToken}
-          isFavorite={favoriteIds.has(selectedPlaceId)}
-          onToggleFavorite={(place) => toggleFavorite(place)}
-          onSignIn={() => openPage("login")}
-        />
-      )}
-
-      {activePage === "location-details" &&
-        selectedLocationId !== null && (
-          <LocationDetails
-            locationId={selectedLocationId}
-            token={accessToken}
-            onSignIn={() => openPage("login")}
-            onBack={() => openPage("details")}
-            onOpenPlace={openPlace}
-          />
+        {activePage === "profile" && accessToken && (
+          <Profile accessToken={accessToken} />
         )}
 
-      {activePage === "home" && (
-        <>
-          <header className="hero">
-            <p className="eyebrow">YOUR CITY, DISCOVERED</p>
-
-            <h1>
-              KotoLagbe<span>?</span>
-            </h1>
-
-            <p className="subtitle">
-              Find places, explore neighbourhoods, and discover what things cost.
-            </p>
-          </header>
-
-          <section className="places-section">
+        {activePage === "favorites" && accessToken && (
+          <section className="favorites-page">
             <div className="section-heading">
               <div>
-                <p className="eyebrow">EXPLORE DHAKA</p>
-                <h2>Places worth knowing</h2>
+                <p className="collection-symbol" aria-hidden="true"><Icon name="heart" /></p>
+                <h1>My Favorites</h1>
               </div>
 
               <span className="count">
-                {places.length} {places.length === 1 ? "place" : "places"}
+                {favorites.length} saved
               </span>
             </div>
 
-            <div className="filters">
-              <input
-                type="search"
-                placeholder="Search by place or area..."
-                aria-label="Search by place name or area"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-
-              <select
-                value={category}
-                onChange={(event) => setCategory(event.target.value)}
-              >
-                <option value="">All categories</option>
-                <option value="Cafe">Cafes</option>
-                <option value="Restaurant">Restaurants</option>
-              </select>
-
-              <select
-                value={ordering}
-                onChange={(event) => setOrdering(event.target.value)}
-              >
-                <option value="">Default order</option>
-                <option value="price">Price: low to high</option>
-                <option value="-price">Price: high to low</option>
-              </select>
-            </div>
-
-            {loading && (
-              <p className="message">Discovering places...</p>
-            )}
-
-            {error && (
-              <p className="message error">{error}</p>
+            {favoriteLoading && (
+              <p className="message">Loading your favorites...</p>
             )}
 
             {favoriteError && (
               <p className="message error">{favoriteError}</p>
             )}
 
-            {!loading && !error && places.length === 0 && (
-              <p className="message">
-                No places match your search.
-              </p>
-            )}
+            {!favoriteLoading &&
+              !favoriteError &&
+              favorites.length === 0 && (
+                <p className="message">
+                  You haven't saved any places yet. Explore places and
+                  add your favorites here.
+                </p>
+              )}
 
-            {!error && (
+            {!favoriteLoading && favorites.length > 0 && (
               <div className="places-grid">
-                {places.map(renderPlaceCard)}
+                {favorites.map(renderPlaceCard)}
               </div>
             )}
+
+            <button
+              className="back-button"
+              onClick={() => openPage("home")}
+            >
+              ← Explore places
+            </button>
           </section>
+        )}
 
-          <TransportDiscovery onExplore={() => openPage("transport")} />
-        </>
-      )}
+        {activePage === "details" && selectedPlaceId !== null && (
+          <PlaceDetails
+            placeId={selectedPlaceId}
+            onBack={() => openPage("home")}
+            onOpenLocation={openLocation}
+            onOpenPlace={openPlace}
+            accessToken={accessToken}
+            isFavorite={favoriteIds.has(selectedPlaceId)}
+            favoriteBusy={isFavoriteBusy(selectedPlaceId)}
+            onToggleFavorite={(place) => toggleFavorite(place)}
+            onSignIn={() => openPage("login")}
+          />
+        )}
 
-      {activePage === "transport" && (
-        <TransportPage
-          token={accessToken}
-          onSignedIn={(data) => {
-            handleLoginSuccess(data);
-            openPage("transport");
-          }}
-          onRegister={() => openPage("register")}
-          onBack={() => openPage("home")}
-          onOpenPlace={openPlace}
-        />
-      )}
+        {activePage === "location-details" &&
+          selectedLocationId !== null && (
+            <LocationDetails
+              locationId={selectedLocationId}
+              token={accessToken}
+              onSignIn={() => openPage("login")}
+              onBack={() => openPage("details")}
+              onOpenPlace={openPlace}
+            />
+          )}
 
-      {activePage === "register" && (
-        <Register
-          onRegistered={handleRegistered}
-          onSwitchToLogin={() => openPage("login")}
-        />
-      )}
+        {activePage === "home" && (
+          <>
+            <header className="hero">
+              <img className="hero-photo" src={cityCover}
+                srcSet={`${cityCoverSmall} 768w, ${cityCover} 1536w`}
+                sizes="(max-width: 570px) 100vw, (max-width: 1400px) 92vw, 1280px"
+                alt="" fetchPriority="high" />
+              <div className="hero-content">
+                <p className="hero-location"><Icon name="pin" />Dhaka, Bangladesh</p>
+                <h1>Discover <em>Dhaka.</em></h1>
+                <p className="subtitle">Explore local places, see what a visit costs, and find your way around the city.</p>
+                <form className="hero-search" role="search" aria-label="Search places" onSubmit={showResults}>
+                  <Icon name="search" />
+                  <input type="search" placeholder="Search places or areas"
+                    aria-label="Search by place name or area" value={search}
+                    onChange={(event) => setSearch(event.target.value)} />
+                  <button type="submit" aria-label="View matching places" title="View matching places"><Icon name="arrow" /></button>
+                </form>
+              </div>
+            </header>
 
-      {activePage === "login" && (
-        <Login
-          initialUsername={formUsername}
-          onLoginSuccess={handleLoginSuccess}
-          onSwitchToRegister={() => openPage("register")}
-        />
-      )}
+            <section className="places-section" aria-labelledby="places-title">
+              <div className="directory-heading">
+                <div className="directory-title">
+                  <h2 id="places-title" tabIndex={-1}>Places worth knowing</h2>
+                  <span className="count" aria-live="polite" aria-atomic="true">
+                    {places.length} {places.length === 1 ? "place" : "places"}
+                  </span>
+                </div>
+                <div className="filters">
+                  <label className="filter-control">
+                    <Icon name="filter" />
+                    <select aria-label="Category" value={category}
+                      onChange={(event) => setCategory(event.target.value)}>
+                      <option value="">All categories</option>
+                      <option value="Cafe">Cafes</option>
+                      <option value="Restaurant">Restaurants</option>
+                    </select>
+                    <Icon name="chevron" />
+                  </label>
+                  <label className="filter-control">
+                    <Icon name="sort" />
+                    <select aria-label="Sort places" value={ordering}
+                      onChange={(event) => setOrdering(event.target.value)}>
+                      <option value="">Default order</option>
+                      <option value="price">Price: low to high</option>
+                      <option value="-price">Price: high to low</option>
+                    </select>
+                    <Icon name="chevron" />
+                  </label>
+                </div>
+              </div>
 
-      <footer>
-        <span>KotoLagbe?</span>
-        <span>Discover more. Spend smarter.</span>
+              {loading && (
+                <p className="message" role="status">Discovering places...</p>
+              )}
+
+              {error && (
+                <p className="message error" role="alert">{error}</p>
+              )}
+
+              {favoriteError && (
+                <p className="message error">{favoriteError}</p>
+              )}
+
+              {!loading && !error && places.length === 0 && (
+                <p className="message">
+                  No places match your search.
+                </p>
+              )}
+
+              {!error && (
+                <div className="places-grid">
+                  {places.map(renderPlaceCard)}
+                </div>
+              )}
+            </section>
+
+            <TransportDiscovery onExplore={() => openPage("transport")} />
+          </>
+        )}
+
+        {activePage === "transport" && (
+          <TransportPage
+            token={accessToken}
+            onSignedIn={(data) => {
+              handleLoginSuccess(data);
+              openPage("transport");
+            }}
+            onRegister={() => openPage("register")}
+            onBack={() => openPage("home")}
+            onOpenPlace={openPlace}
+          />
+        )}
+
+        {activePage === "register" && (
+          <Register
+            onRegistered={handleRegistered}
+            onSwitchToLogin={() => openPage("login")}
+          />
+        )}
+
+        {activePage === "login" && (
+          <Login
+            initialUsername={formUsername}
+            onLoginSuccess={handleLoginSuccess}
+            onSwitchToRegister={() => openPage("register")}
+          />
+        )}
+
+      </main>
+      <footer className="site-footer">
+        <div className="footer-inner">
+          <span className="footer-brand"><img src={kotolagbeMark} alt="" width="32" height="32" />KotoLagbe?</span>
+          <span><Icon name="pin" />Dhaka, Bangladesh</span>
+        </div>
       </footer>
-    </main>
+    </div>
   );
 }
 

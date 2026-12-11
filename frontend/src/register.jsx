@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { registerUser } from "./services/auth.js";
 import "./Auth.css";
+import Icon from "./Icon.jsx";
 
 function Register({ onRegistered, onSwitchToLogin }) {
   const [form, setForm] = useState({
@@ -74,43 +75,21 @@ function Register({ onRegistered, onSwitchToLogin }) {
     <section className="auth-page">
       <div className="auth-layout">
 
-        <div className="auth-intro">
-          <span className="auth-brand">KotoLagbe<span>?</span></span>
-
-          <div>
-            <p className="auth-kicker">YOUR CITY. YOUR COMMUNITY.</p>
-
-            <h1>
-              Your city has
-              <br />
-              stories to tell.
-            </h1>
-
-            <p className="auth-intro-text">
-              Discover hidden places, share your experiences,
-              and connect with people who love exploring their city.
-            </p>
-          </div>
-
-          <div className="auth-features">
-            <span>Explore places</span>
-            <span>Share discoveries</span>
-            <span>Meet your community</span>
-          </div>
-        </div>
+        <aside className="auth-intro" aria-hidden="true">
+          <span className="auth-location"><Icon name="pin" />Dhaka, Bangladesh</span>
+        </aside>
 
         <div className="auth-form-card">
           <div className="auth-heading">
-            <p className="auth-kicker">BECOME A MEMBER</p>
-            <h2>Create your account</h2>
+            <h1>Create your account</h1>
             <p>Tell us a little about yourself.</p>
           </div>
 
           <form onSubmit={handleSubmit} className="auth-fields">
 
             <div className="auth-field full-width">
-              <label>Full name</label>
-              <input
+              <label htmlFor="register-full-name">Full name</label>
+              <input id="register-full-name"
                 name="full_name"
                 value={form.full_name}
                 onChange={handleChange}
@@ -121,8 +100,8 @@ function Register({ onRegistered, onSwitchToLogin }) {
             </div>
 
             <div className="auth-field">
-              <label>Username</label>
-              <input
+              <label htmlFor="register-username">Username</label>
+              <input id="register-username"
                 name="username"
                 value={form.username}
                 onChange={handleChange}
@@ -133,8 +112,8 @@ function Register({ onRegistered, onSwitchToLogin }) {
             </div>
 
             <div className="auth-field">
-              <label>Email address</label>
-              <input
+              <label htmlFor="register-email">Email address</label>
+              <input id="register-email"
                 name="email"
                 type="email"
                 value={form.email}
@@ -146,8 +125,8 @@ function Register({ onRegistered, onSwitchToLogin }) {
             </div>
 
             <div className="auth-field">
-              <label>Gender</label>
-              <select
+              <label htmlFor="register-gender">Gender</label>
+              <select id="register-gender"
                 name="gender"
                 value={form.gender}
                 onChange={handleChange}
@@ -161,8 +140,8 @@ function Register({ onRegistered, onSwitchToLogin }) {
             </div>
 
             <div className="auth-field">
-              <label>City / Location</label>
-              <input
+              <label htmlFor="register-location">City / Location</label>
+              <input id="register-location"
                 name="location"
                 value={form.location}
                 onChange={handleChange}
@@ -173,8 +152,8 @@ function Register({ onRegistered, onSwitchToLogin }) {
             </div>
 
             <div className="auth-field full-width">
-              <label>Your bio</label>
-              <textarea
+              <label htmlFor="register-bio">Your bio</label>
+              <textarea id="register-bio"
                 name="bio"
                 value={form.bio}
                 onChange={handleChange}
@@ -188,8 +167,8 @@ function Register({ onRegistered, onSwitchToLogin }) {
             </div>
 
             <div className="auth-field">
-              <label>Password</label>
-              <input
+              <label htmlFor="register-password">Password</label>
+              <input id="register-password"
                 name="password"
                 type="password"
                 value={form.password}
@@ -202,8 +181,8 @@ function Register({ onRegistered, onSwitchToLogin }) {
             </div>
 
             <div className="auth-field">
-              <label>Confirm password</label>
-              <input
+              <label htmlFor="register-confirm-password">Confirm password</label>
+              <input id="register-confirm-password"
                 name="confirmPassword"
                 type="password"
                 value={form.confirmPassword}
@@ -215,7 +194,7 @@ function Register({ onRegistered, onSwitchToLogin }) {
             </div>
 
             {error && (
-              <p className="auth-alert error full-width">{error}</p>
+              <p className="auth-alert error full-width" role="alert">{error}</p>
             )}
 
             {success && (

@@ -1,11 +1,21 @@
 
 import { useEffect, useState } from "react";
 import "./PlaceDetails.css";
+import Icon from "./Icon.jsx";
+import PlaceArtwork from "./PlaceArtwork.jsx";
 import ReportButton from "./reporting/ReportButton.jsx";
 import CommunityPricing from "./CommunityPricing.jsx";
 
 const API_URL = "http://127.0.0.1:8000/api/places";
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
+
+const sections = [
+  ["overview", "Overview", "book"],
+  ["photos", "Photos", "photo"],
+  ["items", "Items & prices", "tag"],
+  ["pricing", "Community pricing", "user"],
+  ["reviews", "Reviews", "chat"],
+];
 
 function asList(data) {
   return Array.isArray(data) ? data : data?.results || [];
@@ -36,10 +46,12 @@ function PlaceDetails({
   onOpenPlace,
   accessToken,
   isFavorite,
+  favoriteBusy,
   onToggleFavorite,
   onSignIn,
 }) {
   const [place, setPlace] = useState(null);
+  const [activeSection, setActiveSection] = useState("overview");
   const [reviews, setReviews] = useState([]);
   const [myReview, setMyReview] = useState(null);
   const [placeItems, setPlaceItems] = useState([]);
@@ -79,6 +91,11 @@ function PlaceDetails({
   const [priceMessages, setPriceMessages] = useState({});
   const [priceErrors, setPriceErrors] = useState({});
   const [priceBusyIds, setPriceBusyIds] = useState([]);
+
+  useEffect(() => {
+    setActiveSection("overview");
+    setPhotoFile(null);
+  }, [placeId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -514,6 +531,10 @@ function PlaceDetails({
 
   if (!place) return null;
 
+  const coverPhoto = photos.find((photo) =>
+    photo.status === "approved" && Number(photo.place) === Number(place.id) && photo.image
+  );
+
   return (
     <section className="place-details">
       <button className="back-button" onClick={onBack}>
@@ -521,686 +542,729 @@ function PlaceDetails({
       </button>
 
       <div className="details-card">
-        <div className="details-top">
-          <span className="category">{place.category}</span>
-          <span className="area">{place.area}</span>
-        </div>
+        <header className="detail-hero">
+          <div className="detail-identity">
+            <div className="details-top">
+              <span className="category">{place.category}</span>
+              <span className="area"><Icon name="pin" />{place.area}</span>
+            </div>
 
-        <h1>{place.name}</h1>
+            <h1>{place.name}</h1>
 
-        <ReportButton
-          type="place"
-          id={place.id}
-          label={place.name}
-          token={accessToken}
-          onSignIn={onSignIn}
-        />
-
-        <p className="details-address">
-          {place.address || place.area}
-        </p>
-
-        {/* Transport Location navigation */}
-        {place.location && place.location_name && (
-          <button
-            type="button"
-            className="location-link"
-            onClick={() => onOpenLocation?.(place.location)}
-          >
-            📍 {place.location_name} →
-          </button>
-        )}
-
-        <div className="details-rating">
-          {Number(place.review_count || 0) > 0 ? (
-            <>
-              <strong>
-                ★ {Number(place.average_rating).toFixed(1)}
-              </strong>
-              <span>
-                ({place.review_count} approved reviews)
-              </span>
-            </>
-          ) : (
-            <span>No approved reviews yet</span>
-          )}
-        </div>
-
-        <div className="details-action-row">
-          {accessToken ? (
-            <button
-              className={`favorite-toggle ${
-                isFavorite ? "is-favorite" : ""
-              }`}
-              onClick={() => onToggleFavorite?.(place)}
-            >
-              {isFavorite
-                ? "♥ Remove from favorites"
-                : "♡ Add to favorites"}
-            </button>
-          ) : (
-            <button
-              className="favorite-toggle"
-              onClick={onSignIn}
-            >
-              Sign in to save this place
-            </button>
-          )}
-        </div>
-
-        <div className="details-divider" />
-
-        <h2>About this place</h2>
-
-        <p className="details-description">
-          {place.description || "No description available."}
-        </p>
-
-        {/* Parent place navigation */}
-        {place.parent && place.parent_name && (
-          <div className="parent-place-section">
-            <span className="hierarchy-label">Located inside</span>
-
-            <button
-              type="button"
-              className="parent-place-link"
-              onClick={() => onOpenPlace?.(place.parent)}
-            >
-              ← {place.parent_name}
-            </button>
-          </div>
-        )}
-
-        {/* Child places */}
-        {place.children && place.children.length > 0 && (
-          <section className="child-places-section">
-            <div className="details-divider" />
-
-            <h2>Places inside {place.name}</h2>
-
-            <p className="reviews-intro">
-              Explore the individual places located within {place.name}.
+            <p className="details-address">
+              {place.address || place.area}
             </p>
 
-            <div className="child-places-grid">
-              {place.children.map((child) => (
-                <button
-                  type="button"
-                  className="child-place-card"
-                  key={child.id}
-                  onClick={() => onOpenPlace?.(child.id)}
-                >
-                  <div className="child-place-info">
-                    <span className="child-place-category">
-                      {child.category}
-                    </span>
-
-                    <h3>{child.name}</h3>
-
-                    <p>{child.address || child.area}</p>
-                  </div>
-
-                  <span className="child-place-arrow">→</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
-
-        <div className="details-price">
-          <span className="price-label">
-            Average spending per visit
-          </span>
-
-          <strong>
-            {place.average_spend_per_visit != null
-              ? formatMoney(place.average_spend_per_visit)
-              : "Not available"}
-          </strong>
-        </div>
-
-        <div className="details-divider" />
-
-        <section className="photos-section">
-          <h2>Photos</h2>
-
-          <p className="reviews-intro">
-            Photos shared by visitors and approved by the KotoLagbe team.
-          </p>
-
-          {photosError && (
-            <p className="message error">{photosError}</p>
-          )}
-
-          {photos.length > 0 ? (
-            <div className="place-photo-grid">
-              {photos.map((photo) => (
-                <figure
-                  className="place-photo-card"
-                  key={photo.id}
-                >
-                  <a
-                    href={photo.image}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <img
-                      src={photo.image}
-                      alt={
-                        photo.caption ||
-                        `${place.name} visitor photo`
-                      }
-                      loading="lazy"
-                    />
-                  </a>
-
-                  {photo.caption && (
-                    <figcaption>{photo.caption}</figcaption>
-                  )}
-
-                  <ReportButton
-                    type="photo"
-                    id={photo.id}
-                    label={photo.caption || "photo"}
-                    token={accessToken}
-                    onSignIn={onSignIn}
-                  />
-                </figure>
-              ))}
-            </div>
-          ) : !photosError ? (
-            <p className="reviews-empty">
-              No approved photos yet. You can share the first one.
-            </p>
-          ) : null}
-
-          <div className="photo-upload-box">
-            <h3>Share a photo of this place</h3>
-
-            {!accessToken ? (
-              <p className="reviews-intro">
-                Please{" "}
-                <button
-                  type="button"
-                  className="inline-action"
-                  onClick={onSignIn}
-                >
-                  sign in
-                </button>{" "}
-                to upload a photo.
-              </p>
-            ) : (
-              <form
-                className="contribution-form"
-                onSubmit={submitPhoto}
-              >
-                <label htmlFor="place-photo-file">
-                  Choose photo (JPEG, PNG or WebP; maximum 5 MB)
-                </label>
-
-                <input
-                  id="place-photo-file"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  required
-                  onChange={(event) =>
-                    setPhotoFile(event.target.files?.[0] || null)
-                  }
-                />
-
-                <label htmlFor="place-photo-caption">
-                  Caption (optional)
-                </label>
-
-                <input
-                  id="place-photo-caption"
-                  type="text"
-                  maxLength={255}
-                  value={photoCaption}
-                  onChange={(event) =>
-                    setPhotoCaption(event.target.value)
-                  }
-                  placeholder="What does this photo show?"
-                />
-
-                {photoError && (
-                  <p className="message error">{photoError}</p>
-                )}
-
-                {photoMessage && (
-                  <p className="review-success">{photoMessage}</p>
-                )}
-
-                <button
-                  className="review-submit-button"
-                  type="submit"
-                  disabled={photoSubmitting}
-                >
-                  {photoSubmitting ? "Uploading..." : "Submit photo"}
-                </button>
-              </form>
-            )}
-          </div>
-
-          {accessToken && myPhotos.length > 0 && (
-            <div className="my-photo-submissions">
-              <h3>Your photo submissions</h3>
-
-              {myPhotos.map((photo) => (
-                <div
-                  className="my-photo-status"
-                  key={photo.id}
-                >
-                  <img
-                    src={photo.image}
-                    alt={
-                      photo.caption ||
-                      `Your photo submission ${photo.id}`
-                    }
-                  />
-
-                  <span>
-                    {photo.caption || `Photo #${photo.id}`}
-                  </span>
-
-                  <span className={`status-${photo.status}`}>
-                    {photo.status}
-                  </span>
-
-                  {photo.status === "rejected" &&
-                    photo.rejection_reason && (
-                      <p>Reason: {photo.rejection_reason}</p>
-                    )}
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <div className="details-divider" />
-
-        <section className="place-items-section">
-          <h2>Items and prices</h2>
-
-          <p className="reviews-intro">
-            See items reported by visitors and share a price you have seen.
-          </p>
-
-          {itemsError && (
-            <p className="message error">{itemsError}</p>
-          )}
-
-          {placeItems.length > 0 ? (
-            <div className="place-items-list">
-              {placeItems.map((item) => (
-                <article
-                  className="place-item-card"
-                  key={item.id}
-                >
-                  <div className="place-item-heading">
-                    <div>
-                      <h3>{item.name}</h3>
-                      <span>{item.category}</span>
-                    </div>
-
-                    <strong>
-                      {item.average_price != null
-                        ? formatMoney(item.average_price)
-                        : "Price not available"}
-                    </strong>
-                  </div>
-
-                  {item.description && <p>{item.description}</p>}
-
-                  <ReportButton
-                    type="item"
-                    id={item.id}
-                    label={item.name}
-                    token={accessToken}
-                    onSignIn={onSignIn}
-                  />
-
-                  {accessToken ? (
-                    <form
-                      className="item-price-form"
-                      onSubmit={(event) =>
-                        submitItemPrice(event, item.id)
-                      }
-                    >
-                      <label htmlFor={`item-price-${item.id}`}>
-                        Suggest a price (BDT)
-                      </label>
-
-                      <input
-                        id={`item-price-${item.id}`}
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        required
-                        value={priceValues[item.id] || ""}
-                        onChange={(event) =>
-                          setPriceValues((current) => ({
-                            ...current,
-                            [item.id]: event.target.value,
-                          }))
-                        }
-                        placeholder="Enter amount"
-                      />
-
-                      {priceErrors[item.id] && (
-                        <p className="message error">
-                          {priceErrors[item.id]}
-                        </p>
-                      )}
-
-                      {priceMessages[item.id] && (
-                        <p className="review-success">
-                          {priceMessages[item.id]}
-                        </p>
-                      )}
-
-                      <button
-                        className="review-submit-button"
-                        type="submit"
-                        disabled={priceBusyIds.includes(item.id)}
-                      >
-                        {priceBusyIds.includes(item.id)
-                          ? "Submitting..."
-                          : "Submit price"}
-                      </button>
-                    </form>
-                  ) : (
-                    <p className="reviews-intro">
-                      Sign in to suggest a price.{" "}
-                      <button
-                        type="button"
-                        className="inline-action"
-                        onClick={onSignIn}
-                      >
-                        Sign in
-                      </button>
-                    </p>
-                  )}
-                </article>
-              ))}
-            </div>
-          ) : !itemsError ? (
-            <p className="reviews-empty">
-              No approved items have been added for this place yet.
-            </p>
-          ) : null}
-
-          <div className="photo-upload-box">
-            <h3>Suggest an item</h3>
-
-            {!accessToken ? (
-              <p className="reviews-intro">
-                Please{" "}
-                <button
-                  type="button"
-                  className="inline-action"
-                  onClick={onSignIn}
-                >
-                  sign in
-                </button>{" "}
-                to suggest an item.
-              </p>
-            ) : (
-              <form
-                className="contribution-form"
-                onSubmit={submitItemSuggestion}
-              >
-                <label htmlFor="suggest-item-name">
-                  Item name
-                </label>
-
-                <input
-                  id="suggest-item-name"
-                  type="text"
-                  maxLength={200}
-                  required
-                  value={itemSuggestion.name}
-                  onChange={(event) =>
-                    setItemSuggestion((current) => ({
-                      ...current,
-                      name: event.target.value,
-                    }))
-                  }
-                />
-
-                <label htmlFor="suggest-item-category">
-                  Category
-                </label>
-
-                <input
-                  id="suggest-item-category"
-                  type="text"
-                  maxLength={80}
-                  required
-                  value={itemSuggestion.category}
-                  onChange={(event) =>
-                    setItemSuggestion((current) => ({
-                      ...current,
-                      category: event.target.value,
-                    }))
-                  }
-                />
-
-                <label htmlFor="suggest-item-description">
-                  Description (optional)
-                </label>
-
-                <textarea
-                  id="suggest-item-description"
-                  rows={3}
-                  value={itemSuggestion.description}
-                  onChange={(event) =>
-                    setItemSuggestion((current) => ({
-                      ...current,
-                      description: event.target.value,
-                    }))
-                  }
-                />
-
-                <label htmlFor="suggest-item-price">
-                  Current price (BDT)
-                </label>
-
-                <input
-                  id="suggest-item-price"
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  required
-                  value={itemSuggestion.price}
-                  onChange={(event) =>
-                    setItemSuggestion((current) => ({
-                      ...current,
-                      price: event.target.value,
-                    }))
-                  }
-                />
-
-                {itemError && (
-                  <p className="message error">{itemError}</p>
-                )}
-
-                {itemMessage && (
-                  <p className="review-success">{itemMessage}</p>
-                )}
-
-                <button
-                  className="review-submit-button"
-                  type="submit"
-                  disabled={itemSubmitting}
-                >
-                  {itemSubmitting
-                    ? "Submitting..."
-                    : "Submit item and price"}
-                </button>
-              </form>
-            )}
-          </div>
-        </section>
-
-        <div className="details-divider" />
-
-        <CommunityPricing
-          placeId={placeId}
-          place={place}
-          items={placeItems}
-          token={accessToken}
-          onSignIn={onSignIn}
-        />
-
-        <div className="details-divider" />
-
-        <section className="reviews-section">
-          <h2>Reviews</h2>
-
-          <p className="reviews-intro">
-            Read what visitors think about this place.
-          </p>
-
-          {reviewsError && (
-            <p className="message error">{reviewsError}</p>
-          )}
-
-          {reviews.length === 0 ? (
-            <p className="reviews-empty">
-              No approved reviews yet. Be the first to share your experience.
-            </p>
-          ) : (
-            <div className="reviews-list">
-              {reviews.map((review) => (
-                <article
-                  className="review-card"
-                  key={review.id}
-                >
-                  <div className="review-card-top">
-                    <strong>{review.username || "User"}</strong>
-
-                    <span className="review-stars">
-                      {"★".repeat(Number(review.rating || 0))}
-                      {"☆".repeat(5 - Number(review.rating || 0))}
-                    </span>
-                  </div>
-
-                  <p>{review.comment || "No written comment."}</p>
-
-                  <small>
-                    {review.created_at
-                      ? new Date(review.created_at).toLocaleDateString()
-                      : ""}
-                  </small>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <div className="details-divider" />
-
-        <section className="review-form-section">
-          <h2>
-            {myReview ? "Edit your review" : "Write a review"}
-          </h2>
-
-          {!accessToken ? (
-            <p className="reviews-intro">
-              Please sign in to submit a review.{" "}
+            {/* Transport Location navigation */}
+            {place.location && place.location_name && (
               <button
                 type="button"
-                className="inline-action"
-                onClick={onSignIn}
+                className="location-link"
+                onClick={() => onOpenLocation?.(place.location)}
               >
-                Sign in
+                <Icon name="pin" />{place.location_name}<Icon name="arrow" />
               </button>
-            </p>
-          ) : (
-            <>
-              {myReview && (
-                <div className="review-status">
-                  <strong>Your review status:</strong>{" "}
+            )}
 
-                  <span className={`status-${myReview.status}`}>
-                    {myReview.status || "pending"}
+            <div className="details-rating">
+              {Number(place.review_count || 0) > 0 ? (
+                <>
+                  <strong>
+                    ★ {Number(place.average_rating).toFixed(1)}
+                  </strong>
+                  <span>
+                    ({place.review_count} approved {Number(place.review_count) === 1 ? "review" : "reviews"})
                   </span>
+                </>
+              ) : (
+                <span>No approved reviews yet</span>
+              )}
+            </div>
 
-                  {myReview.status === "rejected" &&
-                    myReview.rejection_reason && (
-                      <p className="rejection-reason">
-                        Reason: {myReview.rejection_reason}
-                      </p>
-                    )}
+            <div className="details-action-row">
+              {accessToken ? (
+                <button
+                  aria-pressed={isFavorite}
+                  aria-busy={favoriteBusy}
+                  disabled={favoriteBusy}
+                  className={`favorite-toggle ${
+                    isFavorite ? "is-favorite" : ""
+                  }`}
+                  onClick={() => onToggleFavorite?.(place)}
+                >
+                  <Icon name="heart" />
+                  {isFavorite ? "Remove from favorites" : "Add to favorites"}
+                </button>
+              ) : (
+                <button
+                  className="favorite-toggle"
+                  onClick={onSignIn}
+                >
+                  Sign in to save this place
+                </button>
+              )}
+              <ReportButton
+                type="place"
+                id={place.id}
+                label={place.name}
+                token={accessToken}
+                onSignIn={onSignIn}
+              />
+            </div>
+          </div>
+          <div className="detail-cover">
+            <PlaceArtwork category={place.category} />
+            {coverPhoto && (
+              <img key={coverPhoto.image} className="detail-photo" src={coverPhoto.image}
+                alt={coverPhoto.caption || `Visitor photo of ${place.name}`}
+                onError={(event) => { event.currentTarget.hidden = true; }} />
+            )}
+          </div>
+        </header>
+        <div className="detail-layout">
+          <nav className="detail-tabs" aria-label="Place information">
+            {sections.map(([id, label, icon]) => (
+              <button
+                key={id}
+                type="button"
+                className={activeSection === id ? "active" : ""}
+                aria-current={activeSection === id ? "page" : undefined}
+                onClick={() => {
+                  if (id !== "photos") setPhotoFile(null);
+                  setActiveSection(id);
+                }}
+              >
+                <Icon name={icon} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="detail-sections" key={activeSection}>
+            {activeSection === "overview" && (
+            <section className="place-overview">
+              <h2 id="guide-overview" tabIndex={-1}>About this place</h2>
+
+              <p className="details-description">
+                {place.description || "No description available."}
+              </p>
+
+              {/* Parent place navigation */}
+              {place.parent && place.parent_name && (
+                <div className="parent-place-section">
+                  <span className="hierarchy-label">Located inside</span>
+
+                  <button
+                    type="button"
+                    className="parent-place-link"
+                    onClick={() => onOpenPlace?.(place.parent)}
+                  >
+                    ← {place.parent_name}
+                  </button>
                 </div>
               )}
 
-              <form
-                className="review-form"
-                onSubmit={submitReview}
-              >
-                <label htmlFor="review-rating">
-                  Your rating
-                </label>
+              {/* Child places */}
+              {place.children && place.children.length > 0 && (
+                <section className="child-places-section">
+                  <div className="details-divider" />
 
-                <select
-                  id="review-rating"
-                  value={rating}
-                  onChange={(event) =>
-                    setRating(event.target.value)
-                  }
-                  required
-                >
-                  <option value="5">5 - Excellent</option>
-                  <option value="4">4 - Very good</option>
-                  <option value="3">3 - Good</option>
-                  <option value="2">2 - Fair</option>
-                  <option value="1">1 - Poor</option>
-                </select>
+                  <h2>Places inside {place.name}</h2>
 
-                <label htmlFor="review-comment">
-                  Your comment
-                </label>
+                  <p className="reviews-intro">
+                    Explore the individual places located within {place.name}.
+                  </p>
 
-                <textarea
-                  id="review-comment"
-                  value={comment}
-                  onChange={(event) =>
-                    setComment(event.target.value)
-                  }
-                  placeholder="Share your experience with this place..."
-                  rows={4}
-                />
+                  <div className="child-places-grid">
+                    {place.children.map((child) => (
+                      <button
+                        type="button"
+                        className="child-place-card"
+                        key={child.id}
+                        onClick={() => onOpenPlace?.(child.id)}
+                      >
+                        <div className="child-place-info">
+                          <span className="child-place-category">
+                            {child.category}
+                          </span>
 
-                {reviewError && (
-                  <p className="message error">{reviewError}</p>
-                )}
+                          <h3>{child.name}</h3>
 
-                {reviewMessage && (
-                  <p className="review-success">{reviewMessage}</p>
-                )}
+                          <p>{child.address || child.area}</p>
+                        </div>
 
-                <button
-                  className="review-submit-button"
-                  type="submit"
-                  disabled={submitting}
-                >
-                  {submitting
-                    ? "Submitting..."
-                    : myReview
-                      ? "Update review"
-                      : "Submit review"}
-                </button>
-              </form>
+                        <span className="child-place-arrow">→</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
 
-              <p className="review-note">
-                Reviews are checked by moderators before appearing publicly.
-                Editing a review sends it for moderation again.
+              <div className="details-price">
+                <span className="price-label">
+                  Average spending per visit
+                </span>
+
+                <strong>
+                  {place.average_spend_per_visit != null
+                    ? formatMoney(place.average_spend_per_visit)
+                    : "Not available"}
+                </strong>
+              </div>
+            </section>
+            )}
+
+            {activeSection === "photos" && (
+            <section className="photos-section">
+              <h2 id="guide-photos" tabIndex={-1}>Photos</h2>
+
+              <p className="reviews-intro">
+                Photos shared by visitors and approved by the KotoLagbe team.
               </p>
+
+              {photosError && (
+                <p className="message error">{photosError}</p>
+              )}
+
+              {photos.length > 0 ? (
+                <div className="place-photo-grid">
+                  {photos.map((photo) => (
+                    <figure
+                      className="place-photo-card"
+                      key={photo.id}
+                    >
+                      <a
+                        href={photo.image}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <img
+                          src={photo.image}
+                          alt={
+                            photo.caption ||
+                            `${place.name} visitor photo`
+                          }
+                          loading="lazy"
+                        />
+                      </a>
+
+                      {photo.caption && (
+                        <figcaption>{photo.caption}</figcaption>
+                      )}
+
+                      <ReportButton
+                        type="photo"
+                        id={photo.id}
+                        label={photo.caption || "photo"}
+                        token={accessToken}
+                        onSignIn={onSignIn}
+                      />
+                    </figure>
+                  ))}
+                </div>
+              ) : !photosError ? (
+                <p className="reviews-empty">
+                  No approved photos yet. You can share the first one.
+                </p>
+              ) : null}
+
+              <details className="photo-upload-box contribution-disclosure">
+                <summary>Share a photo of this place</summary>
+                <div className="disclosure-content">
+                {!accessToken ? (
+                  <p className="reviews-intro">
+                    Please{" "}
+                    <button
+                      type="button"
+                      className="inline-action"
+                      onClick={onSignIn}
+                    >
+                      sign in
+                    </button>{" "}
+                    to upload a photo.
+                  </p>
+                ) : (
+                  <form
+                    className="contribution-form"
+                    onSubmit={submitPhoto}
+                  >
+                    <label htmlFor="place-photo-file">
+                      Choose photo (JPEG, PNG or WebP; maximum 5 MB)
+                    </label>
+
+                    <input
+                      id="place-photo-file"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      required
+                      onChange={(event) =>
+                        setPhotoFile(event.target.files?.[0] || null)
+                      }
+                    />
+
+                    <label htmlFor="place-photo-caption">
+                      Caption (optional)
+                    </label>
+
+                    <input
+                      id="place-photo-caption"
+                      type="text"
+                      maxLength={255}
+                      value={photoCaption}
+                      onChange={(event) =>
+                        setPhotoCaption(event.target.value)
+                      }
+                      placeholder="What does this photo show?"
+                    />
+
+                    {photoError && (
+                      <p className="message error">{photoError}</p>
+                    )}
+
+                    {photoMessage && (
+                      <p className="review-success">{photoMessage}</p>
+                    )}
+
+                    <button
+                      className="review-submit-button"
+                      type="submit"
+                      disabled={photoSubmitting}
+                    >
+                      {photoSubmitting ? "Uploading..." : "Submit photo"}
+                    </button>
+                  </form>
+                )}
+                </div>
+              </details>
+
+              {accessToken && myPhotos.length > 0 && (
+                <div className="my-photo-submissions">
+                  <h3>Your photo submissions</h3>
+
+                  {myPhotos.map((photo) => (
+                    <div
+                      className="my-photo-status"
+                      key={photo.id}
+                    >
+                      <img
+                        src={photo.image}
+                        alt={
+                          photo.caption ||
+                          `Your photo submission ${photo.id}`
+                        }
+                      />
+
+                      <span>
+                        {photo.caption || `Photo #${photo.id}`}
+                      </span>
+
+                      <span className={`status-${photo.status}`}>
+                        {photo.status}
+                      </span>
+
+                      {photo.status === "rejected" &&
+                        photo.rejection_reason && (
+                          <p>Reason: {photo.rejection_reason}</p>
+                        )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+            )}
+
+            {activeSection === "items" && (
+            <section className="place-items-section">
+              <h2 id="guide-items" tabIndex={-1}>Items and prices</h2>
+
+              <p className="reviews-intro">
+                See items reported by visitors and share a price you have seen.
+              </p>
+
+              {itemsError && (
+                <p className="message error">{itemsError}</p>
+              )}
+
+              {placeItems.length > 0 ? (
+                <div className="place-items-list">
+                  {placeItems.map((item) => (
+                    <article
+                      className="place-item-card"
+                      key={item.id}
+                    >
+                      <div className="place-item-heading">
+                        <div>
+                          <h3>{item.name}</h3>
+                          <span>{item.category}</span>
+                        </div>
+
+                        <strong>
+                          {item.average_price != null
+                            ? formatMoney(item.average_price)
+                            : "Price not available"}
+                        </strong>
+                      </div>
+
+                      {item.description && <p>{item.description}</p>}
+
+                      <ReportButton
+                        type="item"
+                        id={item.id}
+                        label={item.name}
+                        token={accessToken}
+                        onSignIn={onSignIn}
+                      />
+
+                      {accessToken ? (
+                        <details className="item-price-disclosure contribution-disclosure">
+                          <summary>Suggest a price</summary>
+                          <form
+                            className="item-price-form"
+                            onSubmit={(event) =>
+                              submitItemPrice(event, item.id)
+                            }
+                          >
+                          <label htmlFor={`item-price-${item.id}`}>
+                            Suggest a price (BDT)
+                          </label>
+
+                          <input
+                            id={`item-price-${item.id}`}
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            required
+                            value={priceValues[item.id] || ""}
+                            onChange={(event) =>
+                              setPriceValues((current) => ({
+                                ...current,
+                                [item.id]: event.target.value,
+                              }))
+                            }
+                            placeholder="Enter amount"
+                          />
+
+                          {priceErrors[item.id] && (
+                            <p className="message error">
+                              {priceErrors[item.id]}
+                            </p>
+                          )}
+
+                          {priceMessages[item.id] && (
+                            <p className="review-success">
+                              {priceMessages[item.id]}
+                            </p>
+                          )}
+
+                          <button
+                            className="review-submit-button"
+                            type="submit"
+                            disabled={priceBusyIds.includes(item.id)}
+                          >
+                            {priceBusyIds.includes(item.id)
+                              ? "Submitting..."
+                              : "Submit price"}
+                          </button>
+                          </form>
+                        </details>
+                      ) : (
+                        <p className="reviews-intro">
+                          Sign in to suggest a price.{" "}
+                          <button
+                            type="button"
+                            className="inline-action"
+                            onClick={onSignIn}
+                          >
+                            Sign in
+                          </button>
+                        </p>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              ) : !itemsError ? (
+                <p className="reviews-empty">
+                  No approved items have been added for this place yet.
+                </p>
+              ) : null}
+
+              <details className="photo-upload-box contribution-disclosure">
+                <summary>Suggest an item</summary>
+                <div className="disclosure-content">
+                {!accessToken ? (
+                  <p className="reviews-intro">
+                    Please{" "}
+                    <button
+                      type="button"
+                      className="inline-action"
+                      onClick={onSignIn}
+                    >
+                      sign in
+                    </button>{" "}
+                    to suggest an item.
+                  </p>
+                ) : (
+                  <form
+                    className="contribution-form"
+                    onSubmit={submitItemSuggestion}
+                  >
+                    <label htmlFor="suggest-item-name">
+                      Item name
+                    </label>
+
+                    <input
+                      id="suggest-item-name"
+                      type="text"
+                      maxLength={200}
+                      required
+                      value={itemSuggestion.name}
+                      onChange={(event) =>
+                        setItemSuggestion((current) => ({
+                          ...current,
+                          name: event.target.value,
+                        }))
+                      }
+                    />
+
+                    <label htmlFor="suggest-item-category">
+                      Category
+                    </label>
+
+                    <input
+                      id="suggest-item-category"
+                      type="text"
+                      maxLength={80}
+                      required
+                      value={itemSuggestion.category}
+                      onChange={(event) =>
+                        setItemSuggestion((current) => ({
+                          ...current,
+                          category: event.target.value,
+                        }))
+                      }
+                    />
+
+                    <label htmlFor="suggest-item-description">
+                      Description (optional)
+                    </label>
+
+                    <textarea
+                      id="suggest-item-description"
+                      rows={3}
+                      value={itemSuggestion.description}
+                      onChange={(event) =>
+                        setItemSuggestion((current) => ({
+                          ...current,
+                          description: event.target.value,
+                        }))
+                      }
+                    />
+
+                    <label htmlFor="suggest-item-price">
+                      Current price (BDT)
+                    </label>
+
+                    <input
+                      id="suggest-item-price"
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      required
+                      value={itemSuggestion.price}
+                      onChange={(event) =>
+                        setItemSuggestion((current) => ({
+                          ...current,
+                          price: event.target.value,
+                        }))
+                      }
+                    />
+
+                    {itemError && (
+                      <p className="message error">{itemError}</p>
+                    )}
+
+                    {itemMessage && (
+                      <p className="review-success">{itemMessage}</p>
+                    )}
+
+                    <button
+                      className="review-submit-button"
+                      type="submit"
+                      disabled={itemSubmitting}
+                    >
+                      {itemSubmitting
+                        ? "Submitting..."
+                        : "Submit item and price"}
+                    </button>
+                  </form>
+                )}
+                </div>
+              </details>
+            </section>
+            )}
+
+            {activeSection === "pricing" && (
+            <CommunityPricing
+              placeId={placeId}
+              place={place}
+              items={placeItems}
+              token={accessToken}
+              onSignIn={onSignIn}
+            />
+            )}
+
+            {activeSection === "reviews" && (
+            <>
+            <section className="reviews-section">
+              <h2 id="guide-reviews" tabIndex={-1}>Reviews</h2>
+
+              <p className="reviews-intro">
+                Read what visitors think about this place.
+              </p>
+
+              {reviewsError && (
+                <p className="message error">{reviewsError}</p>
+              )}
+
+              {reviews.length === 0 ? (
+                <p className="reviews-empty">
+                  No approved reviews yet. Be the first to share your experience.
+                </p>
+              ) : (
+                <div className="reviews-list">
+                  {reviews.map((review) => (
+                    <article
+                      className="review-card"
+                      key={review.id}
+                    >
+                      <div className="review-card-top">
+                        <strong>{review.username || "User"}</strong>
+
+                        <span className="review-stars">
+                          {"★".repeat(Number(review.rating || 0))}
+                          {"☆".repeat(5 - Number(review.rating || 0))}
+                        </span>
+                      </div>
+
+                      <p>{review.comment || "No written comment."}</p>
+
+                      <small>
+                        {review.created_at
+                          ? new Date(review.created_at).toLocaleDateString()
+                          : ""}
+                      </small>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="review-form-section">
+              <details className="contribution-disclosure" open={Boolean(myReview)}>
+                <summary>
+                  {myReview ? "Edit your review" : "Write a review"}
+                </summary>
+                <div className="disclosure-content">
+                {!accessToken ? (
+                <p className="reviews-intro">
+                  Please sign in to submit a review.{" "}
+                  <button
+                    type="button"
+                    className="inline-action"
+                    onClick={onSignIn}
+                  >
+                    Sign in
+                  </button>
+                </p>
+              ) : (
+                <>
+                  {myReview && (
+                    <div className="review-status">
+                      <strong>Your review status:</strong>{" "}
+
+                      <span className={`status-${myReview.status}`}>
+                        {myReview.status || "pending"}
+                      </span>
+
+                      {myReview.status === "rejected" &&
+                        myReview.rejection_reason && (
+                          <p className="rejection-reason">
+                            Reason: {myReview.rejection_reason}
+                          </p>
+                        )}
+                    </div>
+                  )}
+
+                  <form
+                    className="review-form"
+                    onSubmit={submitReview}
+                  >
+                    <label htmlFor="review-rating">
+                      Your rating
+                    </label>
+
+                    <select
+                      id="review-rating"
+                      value={rating}
+                      onChange={(event) =>
+                        setRating(event.target.value)
+                      }
+                      required
+                    >
+                      <option value="5">5 - Excellent</option>
+                      <option value="4">4 - Very good</option>
+                      <option value="3">3 - Good</option>
+                      <option value="2">2 - Fair</option>
+                      <option value="1">1 - Poor</option>
+                    </select>
+
+                    <label htmlFor="review-comment">
+                      Your comment
+                    </label>
+
+                    <textarea
+                      id="review-comment"
+                      value={comment}
+                      onChange={(event) =>
+                        setComment(event.target.value)
+                      }
+                      placeholder="Share your experience with this place..."
+                      rows={4}
+                    />
+
+                    {reviewError && (
+                      <p className="message error">{reviewError}</p>
+                    )}
+
+                    {reviewMessage && (
+                      <p className="review-success">{reviewMessage}</p>
+                    )}
+
+                    <button
+                      className="review-submit-button"
+                      type="submit"
+                      disabled={submitting}
+                    >
+                      {submitting
+                        ? "Submitting..."
+                        : myReview
+                          ? "Update review"
+                          : "Submit review"}
+                    </button>
+                  </form>
+
+                  <p className="review-note">
+                    Reviews are checked by moderators before appearing publicly.
+                    Editing a review sends it for moderation again.
+                  </p>
+                </>
+                )}
+                </div>
+              </details>
+            </section>
             </>
-          )}
-        </section>
+            )}
+          </div>
+        </div>
       </div>
     </section>
   );

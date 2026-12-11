@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Icon from "../Icon.jsx";
 import { apiRequest } from "../services/api.js";
 import "./Reporting.css";
 
@@ -27,9 +28,9 @@ export default function ReportButton({ type, id, label, token, onSignIn }) {
   }
 
   return <div className="report-control">
-    <button className="report-link" type="button" aria-expanded={open} aria-label={"Report " + label}
+    <button className="report-link" type="button" aria-expanded={open} aria-label={"Report " + label} title={"Report " + label}
       onClick={() => { setFeedback(""); setError(""); setOpen(!open); }}>
-      Report {type === "item" ? "menu item" : type}
+      <Icon name="flag" />Report
     </button>
     {open && (token ? <form className="report-form" onSubmit={submit}>
       <b>Report {label}</b>

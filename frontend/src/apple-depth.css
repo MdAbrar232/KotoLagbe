@@ -1,0 +1,136 @@
+/* Subtle Apple-inspired depth across the existing KotoLagbe interface. */
+.site-nav {
+  background: rgb(255 255 255 / 86%);
+  box-shadow: 0 8px 24px rgb(12 59 46 / 5%);
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+}
+
+.hero {
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 80%);
+  border-radius: 22px;
+  box-shadow: 0 18px 42px rgb(12 59 46 / 11%), 0 3px 9px rgb(12 59 46 / 5%), inset 0 1px 0 rgb(255 255 255 / 70%);
+}
+.hero-search {
+  box-shadow: 0 12px 26px rgb(12 59 46 / 12%), inset 0 1px 0 rgb(255 255 255 / 96%);
+  transition: box-shadow .22s ease, transform .22s ease;
+}
+.hero-search:focus-within {
+  box-shadow: 0 15px 30px rgb(12 59 46 / 15%), 0 0 0 3px rgb(109 151 115 / 16%), inset 0 1px 0 #fff;
+  transform: translateY(-1px);
+}
+
+.place-card {
+  overflow: hidden;
+  border-radius: 17px;
+  box-shadow: 0 10px 26px rgb(12 59 46 / 7%), 0 2px 6px rgb(12 59 46 / 4%), inset 0 1px 0 rgb(255 255 255 / 80%);
+  transform: translateY(0) perspective(900px) rotateX(0deg);
+  transform-style: preserve-3d;
+  transition: transform .24s cubic-bezier(.2,.75,.25,1), box-shadow .24s ease, border-color .2s ease;
+}
+@media (hover: hover) {
+  .place-card:hover {
+    border-color: rgb(109 151 115 / 48%);
+    box-shadow: 0 18px 36px rgb(12 59 46 / 12%), 0 5px 12px rgb(12 59 46 / 5%);
+    transform: translateY(-4px) perspective(900px) rotateX(.7deg);
+  }
+}
+.card-cover { border-radius: 16px 16px 0 0; }
+.card-footer { border-radius: 0 0 16px 16px; }
+
+.detail-hero,
+.detail-sections > section,
+.detail-sections > .community-pricing,
+.community-panel,
+.login-box {
+  border-radius: 18px;
+  box-shadow: 0 12px 30px rgb(12 59 46 / 7%), 0 2px 7px rgb(12 59 46 / 4%), inset 0 1px 0 rgb(255 255 255 / 88%);
+}
+.detail-tabs {
+  border-radius: 15px;
+  background: rgb(255 255 255 / 82%);
+  box-shadow: 0 8px 22px rgb(12 59 46 / 6%), inset 0 1px 0 #fff;
+  backdrop-filter: blur(16px) saturate(145%);
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+}
+.detail-tabs button.active {
+  box-shadow: 0 5px 13px rgb(12 59 46 / 10%), inset 0 1px 0 rgb(255 255 255 / 70%);
+}
+
+.tr-page .tr-header {
+  box-shadow: 0 16px 34px rgb(12 59 46 / 8%), inset 0 1px 0 rgb(255 255 255 / 85%);
+}
+.tr-page .tr-panel {
+  box-shadow: 0 12px 28px rgb(12 59 46 / 7%), 0 2px 6px rgb(12 59 46 / 4%), inset 0 1px 0 rgb(255 255 255 / 92%);
+  transition: box-shadow .22s ease, transform .22s ease;
+}
+.tr-page .tr-fares li,
+.tr-page .tr-locations li {
+  box-shadow: 0 8px 20px rgb(12 59 46 / 6%), inset 0 1px 0 rgb(255 255 255 / 92%);
+  transition: transform .22s ease, box-shadow .22s ease, border-color .2s ease;
+}
+@media (hover: hover) {
+  .tr-page .tr-fares li:hover,
+  .tr-page .tr-locations li:hover {
+    box-shadow: 0 14px 28px rgb(12 59 46 / 10%), inset 0 1px 0 #fff;
+    transform: translateY(-3px);
+  }
+}
+
+.nav-page,
+.nav-button,
+.nav-button-primary,
+.hero-search button,
+.tr-primary,
+.tr-quiet,
+.detail-tabs button,
+.community-tabs button,
+.admin-heading-actions button,
+.admin .actions button,
+.admin .modal-actions button {
+  transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease, border-color .18s ease;
+}
+.nav-page[aria-current="page"],
+.nav-button-primary,
+.hero-search button,
+.tr-primary {
+  box-shadow: 0 6px 15px rgb(12 59 46 / 15%), inset 0 1px 0 rgb(255 255 255 / 20%);
+}
+@media (hover: hover) {
+  .nav-button:hover,
+  .nav-button-primary:hover,
+  .hero-search button:hover,
+  .tr-primary:hover,
+  .tr-quiet:hover,
+  .detail-tabs button:hover,
+  .community-tabs button:hover,
+  .admin-heading-actions button:hover,
+  .admin .actions button:hover,
+  .admin .modal-actions button:hover {
+    transform: translateY(-1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .place-card,
+  .tr-page .tr-fares li,
+  .tr-page .tr-locations li,
+  .nav-page,
+  .nav-button,
+  .nav-button-primary,
+  .hero-search,
+  .hero-search button,
+  .tr-primary,
+  .tr-quiet,
+  .detail-tabs button,
+  .community-tabs button,
+  .admin-heading-actions button,
+  .admin .actions button,
+  .admin .modal-actions button {
+    transition: none !important;
+  }
+  .place-card:hover,
+  .tr-page .tr-fares li:hover,
+  .tr-page .tr-locations li:hover { transform: none; }
+}

@@ -1,15 +1,27 @@
-.report-control { margin: .45rem 0; }
-.report-control .report-link { border: 0; background: none; padding: .25rem 0; color: #694123; text-decoration: underline; cursor: pointer; font: inherit; font-size: .85rem; }
-.report-control [role="status"] { display: block; margin: .4rem 0; }
-.report-form, .report-decision { display: grid; gap: .65rem; max-width: 38rem; margin: .6rem 0; padding: 1rem; background: #f5f6f1; border: 1px solid #d5dace; border-radius: .6rem; color: #1e3027; }
-.report-form label, .report-decision label { display: grid; gap: .3rem; }
-.report-form :is(select,textarea), .report-decision :is(select,textarea) { width: 100%; min-width: 0; box-sizing: border-box; padding: .45rem; font: inherit; }
-.report-form button, .report-decision button { justify-self: start; }
-.reports-panel { display: grid; gap: 1rem; }
-.reports-panel button, .reports-panel select { font: inherit; }
-.report-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
-.report-list { list-style: none; padding: 0; margin: .5rem 0; }
-.report-list li { padding: .6rem 0; border-bottom: 1px solid #ddd; }
-.report-card { border: 1px solid #d5dace; padding: 1rem; border-radius: .6rem; }
-.report-card p, .report-card li { white-space: pre-wrap; overflow-wrap: anywhere; }
-.report-card img { max-width: 18rem; max-height: 16rem; object-fit: contain; }
+.report-control { margin: .35rem 0; min-width: 0; }
+.report-control .report-link { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; padding: 5px 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; font: inherit; font-size: 13px; }
+.report-link .icon { width: 14px; height: 14px; }
+.report-control .report-link:hover { color: var(--link); }
+.report-control [role="status"] { display: block; margin: 6px 0; color: var(--success); font-size: 13px; }
+.report-form, .report-decision {
+  display: grid; gap: 10px; max-width: 38rem; margin: 8px 0; padding: 16px;
+  border: 1px solid var(--line); border-radius: 11px; background: var(--paper); color: var(--ink);
+}
+.report-form label, .report-decision label { display: grid; min-width: 0; gap: 5px; color: var(--ink); font-size: 13px; font-weight: 650; }
+.report-form :is(select,textarea), .reports-panel select, .report-decision textarea {
+  width: 100%; min-width: 0; padding: 9px 11px; border: 1px solid var(--field-line); border-radius: 8px;
+  background: var(--field); color: var(--ink); font: inherit;
+}
+.report-form button, .report-decision button, .report-control > button:not(.report-link), .reports-panel button {
+  justify-self: start; min-height: 38px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); color: var(--link); font: inherit; font-size: 13px; font-weight: 650;
+}
+.report-form button[type="submit"], .report-decision button { background: var(--action); color: white; }
+.reports-panel { display: grid; min-width: 0; gap: 12px; }
+.report-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.reports-panel > .report-controls select { width: auto; }
+.report-list { list-style: none; padding: 0; margin: 6px 0; }
+.report-list li { padding: 9px 0; border-bottom: 1px solid var(--line); }
+.report-card { border: 1px solid var(--line); padding: clamp(16px, 3vw, 28px); border-radius: 13px; background: var(--surface); }
+.report-card p, .report-card li { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.report-card img { max-width: min(100%, 18rem); max-height: 16rem; object-fit: contain; }

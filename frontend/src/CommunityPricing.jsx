@@ -15,6 +15,7 @@ function money(value) {
 }
 
 function CommunityPricing({ placeId, place, items = [], token, onSignIn }) {
+  const [activePanel, setActivePanel] = useState("overview");
   const [suggestions, setSuggestions] = useState([]);
   const [priceContributions, setPriceContributions] = useState({});
   const [visits, setVisits] = useState([]);
@@ -70,6 +71,16 @@ function CommunityPricing({ placeId, place, items = [], token, onSignIn }) {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    setActivePanel("overview");
+  }, [placeId]);
+
+  useEffect(() => {
+    if (!token && activePanel === "history") {
+      setActivePanel("overview");
+    }
+  }, [token, activePanel]);
 
   useEffect(() => {
     loadCommunityData();
@@ -214,12 +225,30 @@ function CommunityPricing({ placeId, place, items = [], token, onSignIn }) {
   return (
     <section className="community-pricing">
       <div className="community-heading">
-        <h2>Community spending and contributions</h2>
+        <h2 id="guide-pricing" tabIndex={-1}>Community spending and contributions</h2>
         <p>
-          Help visitors understand what things cost by sharing real spending
-          experiences and checking community contributions.
+          Browse local prices, share what you spent, and check community contributions.
         </p>
       </div>
+
+      <nav className="community-tabs" aria-label="Community pricing sections">
+        {[
+          ["overview", "Overview"],
+          ["share", "Share spending"],
+          ["suggestions", "Item suggestions"],
+          ["prices", "Price contributions"],
+          ...(token ? [["history", "My submissions"]] : []),
+        ].map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={activePanel === id}
+            onClick={() => setActivePanel(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
 
       {error && <p className="community-error">{error}</p>}
       {actionError && <p className="community-error">{actionError}</p>}
@@ -228,6 +257,7 @@ function CommunityPricing({ placeId, place, items = [], token, onSignIn }) {
       )}
 
       {/* Average spending per visit */}
+      {activePanel === "overview" && (
       <section className="community-panel">
         <h3>Average spending per visit</h3>
 
@@ -248,8 +278,10 @@ function CommunityPricing({ placeId, place, items = [], token, onSignIn }) {
           not from individual menu prices.
         </p>
       </section>
+      )}
 
       {/* Visit submission */}
+      {activePanel === "share" && (
       <section className="community-panel">
         <h3>Share your visit spending</h3>
         <p className="community-note">
@@ -425,8 +457,10 @@ function CommunityPricing({ placeId, place, items = [], token, onSignIn }) {
           </form>
         )}
       </section>
+      )}
 
       {/* Community item suggestions */}
+      {activePanel === "suggestions" && (
       <section className="community-panel">
         <h3>Community item suggestions</h3>
         <p className="community-note">
@@ -482,8 +516,10 @@ function CommunityPricing({ placeId, place, items = [], token, onSignIn }) {
           </p>
         )}
       </section>
+      )}
 
       {/* Community price contributions and average item prices */}
+      {activePanel === "prices" && (
       <section className="community-panel">
         <h3>Community price contributions</h3>
         <p className="community-note">
@@ -576,9 +612,10 @@ function CommunityPricing({ placeId, place, items = [], token, onSignIn }) {
           </p>
         )}
       </section>
+      )}
 
       {/* Own visit history */}
-      {token && (
+      {token && activePanel === "history" && (
         <section className="community-panel">
           <h3>Your visit submissions</h3>
 

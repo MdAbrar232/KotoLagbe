@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { loginUser } from "./services/auth.js";
 import "./Auth.css";
+import Icon from "./Icon.jsx";
 
 function Login({
   initialUsername = "",
@@ -39,43 +40,21 @@ function Login({
     <section className="auth-page">
       <div className="auth-layout">
 
-        <div className="auth-intro">
-          <span className="auth-brand">KotoLagbe<span>?</span></span>
-
-          <div>
-            <p className="auth-kicker">WELCOME BACK</p>
-
-            <h1>
-              The city is
-              <br />
-              waiting for you.
-            </h1>
-
-            <p className="auth-intro-text">
-              Pick up where you left off. Discover new places,
-              catch up with the community, and share your next adventure.
-            </p>
-          </div>
-
-          <div className="auth-features">
-            <span>Discover</span>
-            <span>Connect</span>
-            <span>Explore</span>
-          </div>
-        </div>
+        <aside className="auth-intro" aria-hidden="true">
+          <span className="auth-location"><Icon name="pin" />Dhaka, Bangladesh</span>
+        </aside>
 
         <div className="auth-form-card login-card">
           <div className="auth-heading">
-            <p className="auth-kicker">YOUR COMMUNITY AWAITS</p>
-            <h2>Welcome back.</h2>
+            <h1>Welcome back.</h1>
             <p>Sign in to your KotoLagbe account.</p>
           </div>
 
           <form onSubmit={handleSubmit} className="auth-fields">
 
             <div className="auth-field full-width">
-              <label>Username</label>
-              <input
+              <label htmlFor="login-username">Username</label>
+              <input id="login-username"
                 type="text"
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
@@ -86,8 +65,8 @@ function Login({
             </div>
 
             <div className="auth-field full-width">
-              <label>Password</label>
-              <input
+              <label htmlFor="login-password">Password</label>
+              <input id="login-password"
                 type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
@@ -98,7 +77,7 @@ function Login({
             </div>
 
             {error && (
-              <p className="auth-alert error full-width">{error}</p>
+              <p className="auth-alert error full-width" role="alert">{error}</p>
             )}
 
             <button

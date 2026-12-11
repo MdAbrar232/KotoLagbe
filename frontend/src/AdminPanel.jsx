@@ -2,11 +2,14 @@
 import { useEffect, useState } from "react";
 import "./AdminPanel.css";
 import AdminReports from "./reporting/AdminReports.jsx";
+import Icon from "./Icon.jsx";
+import kotolagbeMark from "./assets/kotolagbe-mark.png";
 
 const API = "http://127.0.0.1:8000/api/admin";
 const TOKEN_KEY = "access";
 
 const TABS = [
+  ["dashboard", "Dashboard"],
   ["places", "Places"],
   ["users", "Users"],
   ["locations", "Locations"],
@@ -19,6 +22,143 @@ const TABS = [
   ["photos", "Photos"],
   ["reports", "Content reports"],
   ["activity", "Activity log"],
+];
+
+const TAB_GROUPS = [
+  {
+    label: "Workspace",
+    items: [["dashboard", "Dashboard", "grid"]],
+  },
+  {
+    label: "Directory",
+    items: [
+      ["places", "Places", "pin"],
+      ["locations", "Locations", "flag"],
+      ["transport-modes", "Transport modes", "route"],
+    ],
+  },
+  {
+    label: "Community",
+    items: [
+      ["users", "Users", "user"],
+      ["fares", "Fare moderation", "tag"],
+      ["items", "Place items", "book"],
+      ["item-prices", "Item prices", "tag"],
+      ["visits", "Visit submissions", "compass"],
+      ["reviews", "Reviews", "chat"],
+      ["photos", "Photos", "photo"],
+      ["reports", "Content reports", "flag"],
+    ],
+  },
+  {
+    label: "System",
+    items: [["activity", "Activity log", "sort"]],
+  },
+];
+
+const DASHBOARD_CARDS = [
+  {
+    key: "places",
+    title: "Places",
+    description: "Create, update and maintain directory listings.",
+    icon: "pin",
+    tone: "sage",
+    getCount: (summary) => summary?.places,
+    countLabel: "listings",
+  },
+  {
+    key: "users",
+    title: "Users",
+    description: "Manage member accounts and profile details.",
+    icon: "user",
+    tone: "forest",
+    getCount: (summary) => summary?.users,
+    countLabel: "accounts",
+  },
+  {
+    key: "locations",
+    title: "Locations",
+    description: "Maintain areas and mapped locations.",
+    icon: "flag",
+    tone: "amber",
+    getCount: (summary) => summary?.pending_locations,
+    countLabel: "pending",
+  },
+  {
+    key: "transport-modes",
+    title: "Transport modes",
+    description: "Manage the transport options used in route planning.",
+    icon: "route",
+    tone: "gold",
+  },
+  {
+    key: "fares",
+    title: "Fare moderation",
+    description: "Review community-submitted transport fares.",
+    icon: "tag",
+    tone: "cloud",
+    getCount: (summary) => summary?.pending_fares,
+    countLabel: "pending",
+  },
+  {
+    key: "items",
+    title: "Place items",
+    description: "Manage products and services listed at places.",
+    icon: "book",
+    tone: "sage",
+    getCount: (summary) => summary?.pending_items,
+    countLabel: "pending",
+  },
+  {
+    key: "item-prices",
+    title: "Item prices",
+    description: "Review price updates submitted by the community.",
+    icon: "tag",
+    tone: "amber",
+    getCount: (summary) => summary?.pending_item_prices,
+    countLabel: "pending",
+  },
+  {
+    key: "visits",
+    title: "Visit submissions",
+    description: "Review community visits and place updates.",
+    icon: "compass",
+    tone: "gold",
+    getCount: (summary) => summary?.pending_visit_submissions ?? summary?.pending_visits,
+    countLabel: "pending",
+  },
+  {
+    key: "reviews",
+    title: "Reviews",
+    description: "Moderate ratings and feedback from users.",
+    icon: "chat",
+    tone: "cloud",
+    getCount: (summary) => summary?.pending_reviews,
+    countLabel: "pending",
+  },
+  {
+    key: "photos",
+    title: "Photos",
+    description: "Review images submitted for place listings.",
+    icon: "photo",
+    tone: "sage",
+    getCount: (summary) => summary?.pending_photos,
+    countLabel: "pending",
+  },
+  {
+    key: "reports",
+    title: "Content reports",
+    description: "Investigate content and safety reports from users.",
+    icon: "flag",
+    tone: "amber",
+  },
+  {
+    key: "activity",
+    title: "Activity log",
+    description: "Review recent actions across the admin workspace.",
+    icon: "sort",
+    tone: "forest",
+  },
 ];
 
 const STATUS_TABS = new Set([
@@ -124,7 +264,7 @@ function StatusBadge({ status }) {
 }
 
 function AdminPanel() {
-  const [tab, setTab] = useState("places");
+  const [tab, setTab] = useState("dashboard");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [items, setItems] = useState([]);
@@ -141,6 +281,16 @@ function AdminPanel() {
   const [rejectionReason, setRejectionReason] = useState("");
 
   const reload = () => setReloadKey((key) => key + 1);
+
+  function openTab(nextTab) {
+    setTab(nextTab);
+    setSearch("");
+    setStatusFilter("");
+    setError("");
+    setDraft(null);
+    setUserDraft(null);
+    setPendingReject(null);
+  }
 
   useEffect(() => {
     if (tab === "reports") return;
@@ -163,6 +313,15 @@ function AdminPanel() {
       const query = params.toString();
 
       try {
+        if (tab === "dashboard") {
+          const summary = await request("/stats/");
+          if (cancelled) return;
+          setItems([]);
+          setStats(summary);
+          setNeedsLogin(false);
+          return;
+        }
+
         const [list, summary] = await Promise.all([
           request(`/${tab}/${query ? `?${query}` : ""}`),
           request("/stats/"),
@@ -433,167 +592,193 @@ function AdminPanel() {
   return (
     <section className="admin">
       <header className="admin-header">
-        <div>
-          <p className="eyebrow">ADMINISTRATION</p>
-          <h1>KotoLagbe admin</h1>
+        <div className="admin-header-brand">
+          <span className="admin-logo" aria-hidden="true"><img src={kotolagbeMark} alt="" /></span>
+          <div className="admin-header-copy">
+            <p className="eyebrow">KOTOLAGBE / OPERATIONS</p>
+            <h1>Admin workspace</h1>
+            <p className="admin-header-description">
+              Manage the directory, community submissions and platform activity.
+            </p>
+          </div>
         </div>
 
-        <a className="back-link" href="/">
-          Back to site
-        </a>
+        <div className="admin-header-actions">
+          <span className={`admin-access-state ${needsLogin ? "is-locked" : ""}`}>
+            <span /> {needsLogin ? "Access required" : "Staff access"}
+          </span>
+          <a className="back-link" href="/">
+            Public site <Icon name="arrow" />
+          </a>
+        </div>
       </header>
 
       {needsLogin && (
         <section className="login-box">
-          <p>
-            Administrator access required. Sign in as a staff
-            user, or paste an access token for testing.
-          </p>
-
+          <div className="login-icon"><Icon name="staff" /></div>
+          <div className="login-copy">
+            <h2>Administrator access required</h2>
+            <p>Sign in with a staff account, or enter an access token for testing.</p>
+          </div>
           <div className="login-row">
             <input
               type="password"
-              placeholder="Access token"
+              placeholder="Paste access token"
               aria-label="Access token"
               value={tokenInput}
-              onChange={(event) =>
-                setTokenInput(event.target.value)
-              }
+              onChange={(event) => setTokenInput(event.target.value)}
             />
-
-            <button type="button" onClick={saveToken}>
-              Use token
+            <button type="button" className="primary" onClick={saveToken}>
+              Continue
             </button>
-          </div>
-        </section>
-      )}
-
-      {!needsLogin && stats && (
-        <section className="stats">
-          <div>
-            <strong>{stats.places}</strong>
-            <span>Places</span>
-          </div>
-
-          <div>
-            <strong>{stats.users}</strong>
-            <span>Users</span>
-          </div>
-
-          <div>
-            <strong>{stats.pending_locations ?? 0}</strong>
-            <span>Pending locations</span>
-          </div>
-
-          <div>
-            <strong>{stats.pending_fares ?? 0}</strong>
-            <span>Pending fares</span>
-          </div>
-
-          <div>
-            <strong>{stats.pending_items ?? 0}</strong>
-            <span>Pending place items</span>
-          </div>
-
-          <div>
-            <strong>{stats.pending_item_prices ?? 0}</strong>
-            <span>Pending item prices</span>
-          </div>
-
-          <div>
-            <strong>
-              {stats.pending_visit_submissions ??
-                stats.pending_visits ??
-                0}
-            </strong>
-            <span>Pending visits</span>
-          </div>
-
-          <div>
-            <strong>{stats.pending_reviews ?? 0}</strong>
-            <span>Pending reviews</span>
-          </div>
-
-          <div>
-            <strong>{stats.pending_photos ?? 0}</strong>
-            <span>Pending photos</span>
           </div>
         </section>
       )}
 
       {!needsLogin && (
         <>
-          <nav
-            className="tabs"
-            aria-label="Administration sections"
-          >
-            {TABS.map(([key, label]) => (
-              <button
-                type="button"
-                key={key}
-                className={tab === key ? "active" : ""}
-                onClick={() => {
-                  setTab(key);
-                  setSearch("");
-                  setStatusFilter("");
-                  setError("");
-                  setDraft(null);
-                  setUserDraft(null);
-                  setPendingReject(null);
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </nav>
+          <div className="admin-workspace">
+            <aside className="admin-sidebar">
+              <div className="admin-sidebar-heading">
+                <span>CONTROL CENTRE</span>
+                <span className="admin-sidebar-dot" />
+              </div>
+              <nav className="tabs" aria-label="Administration sections">
+                {TAB_GROUPS.map((group) => (
+                  <div className="admin-nav-group" key={group.label}>
+                    <p>{group.label}</p>
+                    {group.items.map(([key, label, icon]) => (
+                      <button
+                        type="button"
+                        key={key}
+                        className={tab === key ? "active" : ""}
+                        aria-current={tab === key ? "page" : undefined}
+                        onClick={() => openTab(key)}
+                      >
+                        <Icon name={icon} />
+                        <span>{label}</span>
+                        {tab === key && <span className="admin-nav-active-dot" />}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </nav>
+              <div className="admin-sidebar-footer">
+                <span className="admin-sidebar-avatar">KL</span>
+                <span><strong>KotoLagbe</strong><small>Administration</small></span>
+              </div>
+            </aside>
 
-          {tab === "reports" ? <AdminReports token={localStorage.getItem(TOKEN_KEY)} /> : <>
+            <div className="admin-main">
+              {tab === "reports" ? (
+                <AdminReports token={localStorage.getItem(TOKEN_KEY)} />
+              ) : tab === "dashboard" ? (
+                <section className="admin-dashboard" aria-labelledby="admin-dashboard-title">
+                  <div className="admin-dashboard-heading">
+                    <div>
+                      <p className="eyebrow">WORKSPACE / OVERVIEW</p>
+                      <h2 id="admin-dashboard-title">What would you like to manage?</h2>
+                      <p>Choose a control to open its dedicated workspace.</p>
+                    </div>
+                    <span className="admin-dashboard-status"><span /> Workspace overview</span>
+                  </div>
+
+                  {loading && <p className="admin-dashboard-message" role="status">Loading workspace overview…</p>}
+                  {error && <p className="admin-dashboard-message error" role="alert">{error}</p>}
+
+                  <div className="admin-control-grid">
+                    {DASHBOARD_CARDS.map((card) => {
+                      const count = card.getCount ? card.getCount(stats) : null;
+                      return (
+                        <button
+                          type="button"
+                          key={card.key}
+                          className={`admin-control-card tone-${card.tone}`}
+                          onClick={() => openTab(card.key)}
+                        >
+                          <span className="admin-control-card-top">
+                            <span className="admin-control-icon"><Icon name={card.icon} /></span>
+                            {count !== null && count !== undefined ? (
+                              <span className="admin-control-count">
+                                <strong>{count}</strong>
+                                <small>{card.countLabel}</small>
+                              </span>
+                            ) : (
+                              <span className="admin-control-open-hint">Open section</span>
+                            )}
+                          </span>
+                          <span className="admin-control-copy">
+                            <strong>{card.title}</strong>
+                            <small>{card.description}</small>
+                          </span>
+                          <span className="admin-control-card-footer">
+                            <span>Open control</span>
+                            <Icon name="arrow" />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              ) : <>
           <div className="admin-section-heading">
-            <h2>{title}</h2>
+            <div>
+              <p className="eyebrow">MANAGE / {title.toUpperCase()}</p>
+              <h2>{title}</h2>
+              <p className="admin-section-description">
+                Review records, manage submissions and keep the directory up to date.
+              </p>
+            </div>
 
-            {canAdd && (
-              <button
-                type="button"
-                className="primary"
-                onClick={startNewRecord}
-              >
-                Add{" "}
-                {tab === "locations"
-                  ? "location"
-                  : tab === "transport-modes"
-                    ? "transport mode"
-                    : "place"}
-              </button>
-            )}
+            <div className="admin-heading-actions">
+              <span className="admin-record-count">{items.length} records</span>
+              {canAdd && (
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={startNewRecord}
+                >
+                  <span>+</span> Add{" "}
+                  {tab === "locations"
+                    ? "location"
+                    : tab === "transport-modes"
+                      ? "transport mode"
+                      : "place"}
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="admin-filters">
             {tab !== "activity" && (
-              <input
-                type="search"
-                placeholder={`Search ${title.toLowerCase()}...`}
-                aria-label={`Search ${title}`}
-                value={search}
-                onChange={(event) =>
-                  setSearch(event.target.value)
-                }
-              />
+              <label className="admin-search-field">
+                <Icon name="search" />
+                <input
+                  type="search"
+                  placeholder={`Search ${title.toLowerCase()}...`}
+                  aria-label={`Search ${title}`}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </label>
             )}
 
             {STATUS_TABS.has(tab) &&
               (tab !== "places" || moderation) && (
-                <select
-                  aria-label="Filter by status"
-                  value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(event.target.value)
-                  }
-                >
-                  <option value="">All statuses</option>
-                  <option value="pending">Pending</option>
-                  <option value="approved">Approved</option>
-                  <option value="rejected">Rejected</option>
-                </select>
+                <label className="admin-status-field">
+                  <Icon name="filter" />
+                  <select
+                    aria-label="Filter by status"
+                    value={statusFilter}
+                    onChange={(event) => setStatusFilter(event.target.value)}
+                  >
+                    <option value="">All statuses</option>
+                    <option value="pending">Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="rejected">Rejected</option>
+                  </select>
+                  <Icon name="chevron" />
+                </label>
               )}
           </div>
 
@@ -1438,7 +1623,9 @@ function AdminPanel() {
               </table>
             </div>
           )}
-          </>}
+              </>}
+            </div>
+          </div>
         </>
       )}
 

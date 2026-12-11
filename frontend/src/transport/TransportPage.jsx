@@ -1,3 +1,4 @@
+import Icon from "../Icon.jsx";
 
 import { useState } from "react";
 import Login from "../login.jsx";
@@ -8,10 +9,10 @@ import TransportMap from "./TransportMap.jsx";
 import "./Transport.css";
 
 const sections = [
-  ["approved", "Find fares"],
-  ["community", "Community submissions"],
-  ["submit", "Submit a route"],
-  ["locations", "Locations"],
+  ["approved", "Find fares", "tag"],
+  ["community", "Community submissions", "chat"],
+  ["submit", "Submit a route", "route"],
+  ["locations", "Locations", "pin"],
 ];
 
 const blankRoute = {
@@ -695,11 +696,16 @@ export default function TransportPage({
       </button>
 
       <header className="tr-header">
-        <h1>Transport routes and fares</h1>
+        <span className="route-emblem" aria-hidden="true"><Icon name="route" /></span>
+        <div className="tr-header-copy">
+          <span className="tr-eyebrow">KOTOLAGBE TRANSPORT</span>
+          <h1>Transport routes and fares</h1>
+          <p>Plan a journey, explore Dhaka on the map and compare community fare information.</p>
+        </div>
       </header>
 
       <nav className="tr-sections" aria-label="Transport sections">
-        {sections.map(([key, label]) => (
+        {sections.map(([key, label, icon]) => (
           <button
             key={key}
             aria-pressed={page === key}
@@ -708,7 +714,8 @@ export default function TransportPage({
               setNotice("");
             }}
           >
-            {label}
+            <Icon name={icon} />
+            <span>{label}</span>
           </button>
         ))}
       </nav>
@@ -729,108 +736,130 @@ export default function TransportPage({
         </LoadState>
       ) : (
         <LoadState lists={[stops, places, modes]} onSignIn={signIn}>
-          <section className="tr-panel tr-route-panel">
-            <div className="tr-heading">
-              <h2>Choose a route</h2>
+          <div className={`tr-explorer${page === "approved" || page === "submit" ? " has-map" : ""}`}>
+            <section className="tr-panel tr-route-panel" aria-label="Journey planner">
+              <div className="tr-heading">
+                <div>
+                  <span className="tr-step-label">01 / ROUTE DETAILS</span>
+                  <h2>Plan your journey</h2>
+                </div>
+                <button className="tr-link" onClick={clearRoute}>
+                  Clear route
+                </button>
+              </div>
 
-              <button className="tr-link" onClick={clearRoute}>
-                Clear route
-              </button>
-            </div>
+              <p className="tr-panel-intro">
+                Select where your journey starts and ends.
+              </p>
 
-            <div className="tr-fields">
-              <EndpointSelect
-                name="Origin"
-                value={route.origin}
-                exclude={endpointKey(route.destination)}
-                stops={stops.rows}
-                places={places.rows}
-                onChange={(key) => changeEnd("origin", key)}
-              />
+              <div className="tr-fields">
+                <EndpointSelect
+                  name="Origin"
+                  value={route.origin}
+                  exclude={endpointKey(route.destination)}
+                  stops={stops.rows}
+                  places={places.rows}
+                  onChange={(key) => changeEnd("origin", key)}
+                />
 
-              <EndpointSelect
-                name="Destination"
-                value={route.destination}
-                exclude={endpointKey(route.origin)}
-                stops={stops.rows}
-                places={places.rows}
-                onChange={(key) => changeEnd("destination", key)}
-              />
+                <EndpointSelect
+                  name="Destination"
+                  value={route.destination}
+                  exclude={endpointKey(route.origin)}
+                  stops={stops.rows}
+                  places={places.rows}
+                  onChange={(key) => changeEnd("destination", key)}
+                />
 
-              <label className="tr-field">
-                Transport mode
-
-                <select
-                  disabled={!complete}
-                  value={mode ? route.mode : ""}
-                  onChange={(event) =>
-                    setRoute({
-                      ...route,
-                      mode: event.target.value,
-                    })
-                  }
-                >
-                  <option value="">
-                    {page === "submit"
-                      ? "Choose a mode"
-                      : "All compatible modes"}
-                  </option>
-
-                  {options.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.name}
+                <label className="tr-field">
+                  Transport mode
+                  <select
+                    disabled={!complete}
+                    value={mode ? route.mode : ""}
+                    onChange={(event) =>
+                      setRoute({
+                        ...route,
+                        mode: event.target.value,
+                      })
+                    }
+                  >
+                    <option value="">
+                      {page === "submit" ? "Choose a mode" : "All compatible modes"}
                     </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+                    {options.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
 
-            {route.origin && (
-              <EndpointDescription
-                endpoint={route.origin}
-                side="origin"
-              />
-            )}
+              {(route.origin || route.destination) && (
+                <div className="tr-route-preview" aria-live="polite">
+                  <div className="tr-route-preview-stop">
+                    <span className="tr-route-point origin-point">A</span>
+                    <div>
+                      <small>STARTING POINT</small>
+                      <strong>
+                        {routeEndpoints?.origin?.name || "Choose an origin"}
+                      </strong>
+                    </div>
+                  </div>
+                  <span className="tr-route-connector" aria-hidden="true" />
+                  <div className="tr-route-preview-stop">
+                    <span className="tr-route-point destination-point">B</span>
+                    <div>
+                      <small>DESTINATION</small>
+                      <strong>
+                        {routeEndpoints?.destination?.name || "Choose a destination"}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              )}
 
-            {route.destination && (
-              <EndpointDescription
-                endpoint={route.destination}
-                side="destination"
-              />
-            )}
+              {route.origin && typeof route.origin === "object" && (
+                <EndpointDescription endpoint={route.origin} side="origin" />
+              )}
+              {route.destination && typeof route.destination === "object" && (
+                <EndpointDescription endpoint={route.destination} side="destination" />
+              )}
 
-            {complete && !options.length && (
-              <p>No active modes serve this route.</p>
-            )}
+              {complete && !options.length && (
+                <p className="tr-inline-warning">No active transport modes serve this route.</p>
+              )}
 
-            {complete && (
-              <p className="tr-selection-note">
-                You can change either endpoint using the map below.
-              </p>
-            )}
-          </section>
-
-          {(page === "approved" || page === "submit") && (
-            <section className="tr-panel">
-              <h2>
-                {page === "submit" ? "Select route locations" : "Route map"}
-              </h2>
-
-              <p>
-                Select existing database markers, search for a location,
-                or click anywhere on the map to choose a new endpoint.
-              </p>
-
-              <TransportMap
-                locations={stops.rows}
-                places={places.rows}
-                onSelectEndpoint={selectMarker}
-                onSelectExternalEndpoint={selectExternalEndpoint}
-                onOpenPlace={onOpenPlace}
-                routeEndpoints={routeEndpoints}
-              />
+              {complete && (
+                <p className="tr-selection-note">
+                  You can also change either endpoint by selecting a marker on the map.
+                </p>
+              )}
             </section>
-          )}
+
+            {(page === "approved" || page === "submit") && (
+              <section className="tr-panel tr-map-panel" aria-label="Interactive route map">
+                <div className="tr-heading">
+                  <div>
+                    <span className="tr-step-label">02 / EXPLORE</span>
+                    <h2>{page === "submit" ? "Select route locations" : "Explore the map"}</h2>
+                  </div>
+                  <span className="tr-live-label"><i /> Interactive map</span>
+                </div>
+                <p className="tr-panel-intro">
+                  Search for a place, select a stop or click the map to set a route point.
+                </p>
+                <TransportMap
+                  locations={stops.rows}
+                  places={places.rows}
+                  onSelectEndpoint={selectMarker}
+                  onSelectExternalEndpoint={selectExternalEndpoint}
+                  onOpenPlace={onOpenPlace}
+                  routeEndpoints={routeEndpoints}
+                />
+              </section>
+            )}
+          </div>
 
           {page === "approved" && (
             <>
@@ -840,18 +869,23 @@ export default function TransportPage({
                     <h3>Fare summary</h3>
 
                     {summary.data?.transport_options?.length ? (
-                      <ul>
+                      <ul className="tr-summary-list">
                         {summary.data.transport_options.map((row) => (
                           <li key={row.transport_mode}>
-                            {row.transport_mode}: average{" "}
-                            {currency.format(row.average_fare)}
-                            {" · "}
-                            {currency.format(row.minimum_fare)}
-                            {" – "}
-                            {currency.format(row.maximum_fare)}
-                            {" ("}
-                            {row.submission_count}
-                            {")"}
+                            <strong className="tr-summary-mode">{row.transport_mode}</strong>
+                            <div>
+                              <small>Average fare</small>
+                              <strong>{currency.format(row.average_fare)}</strong>
+                            </div>
+                            <div>
+                              <small>Fare range</small>
+                              <strong>
+                                {currency.format(row.minimum_fare)} – {currency.format(row.maximum_fare)}
+                              </strong>
+                            </div>
+                            <small className="tr-summary-count">
+                              {row.submission_count} {row.submission_count === 1 ? "submission" : "submissions"}
+                            </small>
                           </li>
                         ))}
                       </ul>

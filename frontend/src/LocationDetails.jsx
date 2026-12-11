@@ -1,3 +1,5 @@
+import PlaceArtwork from "./PlaceArtwork.jsx";
+import Icon from "./Icon.jsx";
 
 import { useEffect, useState } from "react";
 
@@ -91,43 +93,49 @@ export default function LocationDetails({
         ← Back
       </button>
 
-      <div className="details-card">
-        <div className="details-top">
-          <span className="category">Location</span>
-          <span className="area">{location.area}</span>
-        </div>
+      <div className="details-card location-card">
+        <header className="detail-hero">
+          <div className="detail-identity">
+            <div className="details-top">
+              <span className="category">Location</span>
+              <span className="area"><Icon name="pin" />{location.area}</span>
+            </div>
 
-        <h1>{location.name}</h1>
-        <ReportButton type="location" id={location.id} label={location.name} token={token} onSignIn={onSignIn} />
+            <h1>{location.name}</h1>
+            <ReportButton type="location" id={location.id} label={location.name} token={token} onSignIn={onSignIn} />
 
-        <p className="details-description">
-          {location.description || "No description available."}
-        </p>
-
-        <div className="details-divider" />
-
-        <h2>Places in this location</h2>
-
-        {places.length === 0 ? (
-          <p className="message">
-            No places have been added to this location yet.
-          </p>
-        ) : (
-          <div className="places-grid">
-            {places.map((place) => (
-              <button
-                key={place.id}
-                className="place-card"
-                onClick={() => onOpenPlace(place.id)}
-              >
-                <span className="category">{place.category}</span>
-                <h3>{place.name}</h3>
-                <p>{place.address || place.area}</p>
-                <span>View details →</span>
-              </button>
-            ))}
+            <p className="details-description">
+              {location.description || "No description available."}
+            </p>
           </div>
-        )}
+          <div className="detail-cover"><PlaceArtwork category="" /></div>
+        </header>
+        <section className="location-list">
+          <h2>Places in this location</h2>
+
+          {places.length === 0 ? (
+            <p className="message">
+              No places have been added to this location yet.
+            </p>
+          ) : (
+            <div className="places-grid">
+              {places.map((place) => (
+                <button
+                  key={place.id}
+                  className="place-card"
+                  onClick={() => onOpenPlace(place.id)}
+                >
+                  <div className="card-cover"><PlaceArtwork category={place.category} /><span className="category">{place.category}</span></div>
+                  <div className="location-card-body">
+                    <h3>{place.name}</h3>
+                    <p>{place.address || place.area}</p>
+                    <span>View details <Icon name="arrow" /></span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
     </section>
   );

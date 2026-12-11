@@ -14,18 +14,12 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "./TransportMap.css";
 
-import markerIcon from "leaflet/dist/images/marker-icon.png";
-import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
-import markerShadow from "leaflet/dist/images/marker-shadow.png";
-
-const locationIcon = L.icon({
-  iconUrl: markerIcon,
-  iconRetinaUrl: markerIcon2x,
-  shadowUrl: markerShadow,
-  iconSize: [25, 41],
-  iconAnchor: [12, 41],
-  popupAnchor: [1, -34],
-  shadowSize: [41, 41],
+const locationIcon = L.divIcon({
+  className: "transport-stop-icon",
+  html: '<span class="transport-stop-marker">S</span>',
+  iconSize: [34, 34],
+  iconAnchor: [17, 17],
+  popupAnchor: [0, -18],
 });
 
 const originIcon = L.divIcon({
@@ -317,7 +311,7 @@ function RouteLine({ positions }) {
     <Polyline
       positions={positions}
       pathOptions={{
-        color: "#2563eb",
+        color: "#ff874d",
         weight: 6,
         opacity: 0.85,
       }}
@@ -505,16 +499,16 @@ export default function TransportMap({
   return (
     <div className="transport-map">
       <form className="map-search" onSubmit={handlePlaceSearch}>
+        <span className="map-search-symbol" aria-hidden="true">⌕</span>
         <input
           type="search"
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
-          placeholder="Search for a place or address..."
+          placeholder="Search a place, road or address"
           aria-label="Search for a place or address"
         />
-
         <button type="submit" disabled={searchLoading}>
-          {searchLoading ? "Searching..." : "Search"}
+          {searchLoading ? "Searching…" : "Search map"}
         </button>
       </form>
 
@@ -576,21 +570,17 @@ export default function TransportMap({
         </div>
       )}
 
-      <p className="map-selection-instructions">
-        Click anywhere on the map to select a new route point. You can
-        also search for a location above.
-      </p>
+      <div className="map-selection-instructions">
+        <span className="map-instruction-dot" aria-hidden="true" />
+        Click the map to choose a new route point, or search for an address above.
+      </div>
 
       <MapContainer
         ref={mapRef}
         center={[23.8103, 90.4125]}
         zoom={12}
         scrollWheelZoom
-        style={{
-          height: "450px",
-          width: "100%",
-          borderRadius: "10px",
-        }}
+        className="route-map-canvas"
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -852,36 +842,12 @@ export default function TransportMap({
         </div>
       )}
 
-      <div className="map-legend">
-        <span>
-          <span className="legend-icon">📍</span>
-          Transport locations
-        </span>
-
-        <span>
-          <span className="legend-icon">☕</span>
-          Cafes
-        </span>
-
-        <span>
-          <span className="legend-icon">🍽️</span>
-          Restaurants
-        </span>
-
-        <span>
-          <span className="legend-icon">A</span>
-          Origin
-        </span>
-
-        <span>
-          <span className="legend-icon">B</span>
-          Destination
-        </span>
-
-        <span>
-          <span className="legend-icon">📌</span>
-          External map points
-        </span>
+      <div className="map-legend" aria-label="Map legend">
+        <span><i className="legend-stop">S</i> Transport stop</span>
+        <span><i className="legend-place">☕</i> Places</span>
+        <span><i className="legend-origin">A</i> Origin</span>
+        <span><i className="legend-destination">B</i> Destination</span>
+        <span><i className="legend-external">•</i> Selected point</span>
       </div>
 
       <p className="map-coordinate-note">
