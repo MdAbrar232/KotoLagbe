@@ -14,6 +14,8 @@ import AdminPanel from "./AdminPanel";
 import Profile from "./profile.jsx";
 import Login from "./login.jsx";
 import Register from "./register.jsx";
+import RecentPriceChanges from "./RecentPriceChanges.jsx";
+import PriceComparison from "./PriceComparison.jsx";
 
 const API_URL = "http://127.0.0.1:8000/api/places";
 
@@ -323,6 +325,8 @@ function App() {
           <div className="city-nav">
             {navButton("home", "Explore", "compass", ["home", "details", "location-details"].includes(activePage))}
             {navButton("transport", "Transport", "route")}
+            {navButton("recent-prices", "Recent price changes", "tag")}
+            {navButton("compare", "Compare prices", "sort")}
             {accessToken && navButton("favorites", "Favorites", "heart")}
             {accessToken && navButton("profile", "My Profile", "user")}
             {accessToken && isStaff && navButton("admin", "Admin Panel", "staff")}
@@ -347,6 +351,8 @@ function App() {
 
       <main id="main-content" className="page-shell" tabIndex={-1}>
         {activePage === "admin" && isStaff && <AdminPanel />}
+        {activePage === "recent-prices" && <RecentPriceChanges />}
+        {activePage === "compare" && <PriceComparison />}
 
         {activePage === "profile" && accessToken && (
           <Profile accessToken={accessToken} />

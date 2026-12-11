@@ -44,6 +44,7 @@ from .serializers import (
     FavoriteCreateSerializer,
     CommunityPlaceItemSerializer,
     CommunityItemPriceSerializer,
+    RecentPriceChangeSerializer,
     VisitSubmissionSerializer,
 )
 
@@ -270,6 +271,20 @@ class SuggestPlaceItemAPIView(generics.CreateAPIView):
     permission_classes = [IsAuthenticated]
 
 
+class RecentPriceChangesAPIView(generics.ListAPIView):
+    """Public list of recently approved community price changes."""
+    serializer_class = RecentPriceChangeSerializer
+    permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        return ItemPriceSubmission.objects.filter(
+            status=ItemStatus.APPROVED,
+            item__status=ItemStatus.APPROVED,
+        ).select_related("item", "item__place").order_by(
+            "-reviewed_at", "-submitted_at", "-pk"
+        )[:50]
+
+
 class ItemPriceSubmissionListCreateAPIView(
     generics.ListCreateAPIView
 ):
@@ -435,9 +450,7 @@ class PlaceItemVoteAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
-
-
-# ---------------------------------------------------------------------
+    # ---------------------------------------------------------------------
 # Week 5: Community price contributions
 # ---------------------------------------------------------------------
 
@@ -499,18 +512,11 @@ class ItemPriceVoteAPIView(APIView):
                 user=request.user,
             )
 
-            settings = PricingSettings.get_settings()
-
+            # Community votes are feedback only. A pending price becomes
+            # public only after an administrator approves it.
             vote_count = ItemPriceVote.objects.filter(
                 price_submission=price_submission
             ).count()
-
-            if (
-                price_submission.status == ItemStatus.PENDING
-                and vote_count >= settings.price_approval_threshold
-            ):
-                price_submission.status = ItemStatus.APPROVED
-                price_submission.save(update_fields=["status"])
 
             return Response(
                 {

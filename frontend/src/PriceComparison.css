@@ -1,0 +1,29 @@
+.price-comparison-page { padding: clamp(30px, 4vw, 54px) 0; }
+.price-comparison-heading { margin-bottom: 24px; }
+.price-comparison-eyebrow { margin: 0 0 8px; color: var(--link); font-size: 12px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.price-comparison-heading h1 { margin: 0; font: 800 clamp(34px, 4vw, 48px)/1 var(--display); letter-spacing: -.02em; text-transform: uppercase; }
+.price-comparison-heading > p:last-child { margin: 10px 0 0; color: var(--muted); line-height: 1.5; }
+.price-comparison-search { max-width: 620px; margin-bottom: 24px; }
+.price-comparison-search label { display: block; margin-bottom: 7px; font-size: 13px; font-weight: 700; }
+.price-comparison-search-row { display: flex; gap: 8px; }
+.price-comparison-search input { flex: 1; min-width: 0; min-height: 44px; padding: 9px 12px; border: 1px solid var(--field-line); border-radius: 5px; background: var(--surface); color: var(--ink); font: inherit; }
+.price-comparison-search button { min-height: 44px; padding: 9px 17px; border: 1px solid var(--accent); border-radius: 5px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.price-comparison-search button:disabled { opacity: .65; cursor: wait; }
+.price-comparison-message { padding: 14px 16px; border: 1px dashed var(--field-line); border-radius: 5px; color: var(--muted); background: var(--surface); }
+.price-comparison-message.is-error { color: var(--error); }
+.price-comparison-count { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.price-comparison-group { margin: 0 0 17px; padding: 17px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.price-comparison-group-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; }
+.price-comparison-group-heading h2 { margin: 0; font-size: 20px; }
+.price-comparison-group-heading span { color: var(--muted); font-size: 12px; }
+.price-comparison-note { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+.price-comparison-table-wrap { overflow-x: auto; }
+.price-comparison-table { width: 100%; border-collapse: collapse; text-align: left; }
+.price-comparison-table th, .price-comparison-table td { padding: 10px 8px; border-bottom: 1px solid var(--line); }
+.price-comparison-table th { color: var(--muted); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
+.price-comparison-table td:nth-child(2) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.price-comparison-table tr:last-child td { border-bottom: 0; }
+.price-comparison-table tr.is-cheapest td { color: var(--ink); font-weight: 750; }
+.cheapest-label { display: inline-block; padding: 3px 7px; border-radius: 3px; background: var(--tint); color: var(--link); font-size: 11px; font-weight: 750; }
+.price-comparison-footnote { margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+@media (max-width: 520px) { .price-comparison-search-row { flex-direction: column; } .price-comparison-search button { width: 100%; } .price-comparison-group { padding: 12px; } }

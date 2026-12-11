@@ -743,3 +743,32 @@ class FavoriteCreateSerializer(serializers.ModelSerializer):
             user=self.context["request"].user,
             **validated_data,
         )
+
+
+class RecentPriceChangeSerializer(serializers.ModelSerializer):
+    item_name = serializers.CharField(source="item.name", read_only=True)
+    place_name = serializers.CharField(source="item.place.name", read_only=True)
+    previous_price = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ItemPriceSubmission
+        fields = [
+            "id",
+            "item",
+            "item_name",
+            "place_name",
+            "price",
+            "previous_price",
+            "reviewed_at",
+            "submitted_at",
+        ]
+        read_only_fields = fields
+
+    def get_previous_price(self, obj):
+        previous = ItemPriceSubmission.objects.filter(
+            item_id=obj.item_id,
+            status=ItemStatus.APPROVED,
+            submitted_at__lt=obj.submitted_at,
+        ).order_by("-submitted_at", "-pk").first()
+
+        return str(previous.price) if previous else None

@@ -8,6 +8,7 @@ from .views import (
     CommunityPlaceItemListAPIView,
     SuggestPlaceItemAPIView,
     ItemPriceSubmissionListCreateAPIView,
+    RecentPriceChangesAPIView,
     CommunityItemPriceListAPIView,
     PlaceItemVoteAPIView,
     ItemPriceVoteAPIView,
@@ -63,6 +64,9 @@ urlpatterns = [
         PlaceItemVoteAPIView.as_view(),
         name="item-votes",
     ),
+
+    # Recently approved price changes
+    path("price-changes/recent/", RecentPriceChangesAPIView.as_view(), name="recent-price-changes"),
 
     # Item price submissions
     path(
