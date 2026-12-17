@@ -1,60 +1,41 @@
+import { API_BASE } from "./services/api.js";
 
-import { useEffect, useState } from "react";
+import { Children, useEffect, useState } from "react";
 import "./AdminPanel.css";
 import AdminReports from "./reporting/AdminReports.jsx";
 import Icon from "./Icon.jsx";
 import kotolagbeMark from "./assets/kotolagbe-mark.png";
 
-const API = "http://127.0.0.1:8000/api/admin";
+const API = `${API_BASE}/admin`;
 const TOKEN_KEY = "access";
 
-const TABS = [
-  ["dashboard", "Dashboard"],
-  ["places", "Places"],
-  ["users", "Users"],
-  ["locations", "Locations"],
-  ["transport-modes", "Transport modes"],
-  ["fares", "Fare moderation"],
-  ["items", "Place items"],
-  ["item-prices", "Item prices"],
-  ["visits", "Visit submissions"],
-  ["reviews", "Reviews"],
-  ["photos", "Photos"],
-  ["reports", "Content reports"],
-  ["activity", "Activity log"],
+const TAB_GROUPS = [
+  { label: "Workspace", items: [["dashboard", "Overview", "grid"], ["queue", "Review queue", "book"]] },
+  { label: "Directory", items: [
+    ["places", "Places", "pin"],
+    ["locations", "Locations", "flag"],
+    ["transport-modes", "Transport modes", "route"],
+    ["items", "Place items", "book"],
+  ] },
+  { label: "Moderation", items: [
+    ["fares", "Fare moderation", "tag"],
+    ["item-prices", "Item prices", "tag"],
+    ["visits", "Visit submissions", "compass"],
+    ["reviews", "Reviews", "chat"],
+    ["photos", "Photos", "photo"],
+    ["reports", "Content reports", "flag"],
+  ] },
+  { label: "People & system", items: [
+    ["users", "Members", "user"],
+    ["activity", "Activity log", "sort"],
+  ] },
 ];
 
-const TAB_GROUPS = [
-  {
-    label: "Workspace",
-    items: [["dashboard", "Dashboard", "grid"]],
-  },
-  {
-    label: "Directory",
-    items: [
-      ["places", "Places", "pin"],
-      ["locations", "Locations", "flag"],
-      ["transport-modes", "Transport modes", "route"],
-    ],
-  },
-  {
-    label: "Community",
-    items: [
-      ["users", "Users", "user"],
-      ["fares", "Fare moderation", "tag"],
-      ["items", "Place items", "book"],
-      ["item-prices", "Item prices", "tag"],
-      ["visits", "Visit submissions", "compass"],
-      ["reviews", "Reviews", "chat"],
-      ["photos", "Photos", "photo"],
-      ["reports", "Content reports", "flag"],
-    ],
-  },
-  {
-    label: "System",
-    items: [["activity", "Activity log", "sort"]],
-  },
-];
+const TABS = TAB_GROUPS.flatMap(group => group.items);
+
+function adminLink(key) {
+  return key === "dashboard" ? "#/admin" : "#/admin/" + key;
+}
 
 const DASHBOARD_CARDS = [
   {
@@ -62,7 +43,6 @@ const DASHBOARD_CARDS = [
     title: "Places",
     description: "Create, update and maintain directory listings.",
     icon: "pin",
-    tone: "sage",
     getCount: (summary) => summary?.places,
     countLabel: "listings",
   },
@@ -71,7 +51,6 @@ const DASHBOARD_CARDS = [
     title: "Users",
     description: "Manage member accounts and profile details.",
     icon: "user",
-    tone: "forest",
     getCount: (summary) => summary?.users,
     countLabel: "accounts",
   },
@@ -80,7 +59,6 @@ const DASHBOARD_CARDS = [
     title: "Locations",
     description: "Maintain areas and mapped locations.",
     icon: "flag",
-    tone: "amber",
     getCount: (summary) => summary?.pending_locations,
     countLabel: "pending",
   },
@@ -89,14 +67,12 @@ const DASHBOARD_CARDS = [
     title: "Transport modes",
     description: "Manage the transport options used in route planning.",
     icon: "route",
-    tone: "gold",
   },
   {
     key: "fares",
     title: "Fare moderation",
     description: "Review community-submitted transport fares.",
     icon: "tag",
-    tone: "cloud",
     getCount: (summary) => summary?.pending_fares,
     countLabel: "pending",
   },
@@ -105,7 +81,6 @@ const DASHBOARD_CARDS = [
     title: "Place items",
     description: "Manage products and services listed at places.",
     icon: "book",
-    tone: "sage",
     getCount: (summary) => summary?.pending_items,
     countLabel: "pending",
   },
@@ -114,7 +89,6 @@ const DASHBOARD_CARDS = [
     title: "Item prices",
     description: "Review price updates submitted by the community.",
     icon: "tag",
-    tone: "amber",
     getCount: (summary) => summary?.pending_item_prices,
     countLabel: "pending",
   },
@@ -123,7 +97,6 @@ const DASHBOARD_CARDS = [
     title: "Visit submissions",
     description: "Review community visits and place updates.",
     icon: "compass",
-    tone: "gold",
     getCount: (summary) => summary?.pending_visit_submissions ?? summary?.pending_visits,
     countLabel: "pending",
   },
@@ -132,7 +105,6 @@ const DASHBOARD_CARDS = [
     title: "Reviews",
     description: "Moderate ratings and feedback from users.",
     icon: "chat",
-    tone: "cloud",
     getCount: (summary) => summary?.pending_reviews,
     countLabel: "pending",
   },
@@ -141,7 +113,6 @@ const DASHBOARD_CARDS = [
     title: "Photos",
     description: "Review images submitted for place listings.",
     icon: "photo",
-    tone: "sage",
     getCount: (summary) => summary?.pending_photos,
     countLabel: "pending",
   },
@@ -150,14 +121,12 @@ const DASHBOARD_CARDS = [
     title: "Content reports",
     description: "Investigate content and safety reports from users.",
     icon: "flag",
-    tone: "amber",
   },
   {
     key: "activity",
     title: "Activity log",
     description: "Review recent actions across the admin workspace.",
     icon: "sort",
-    tone: "forest",
   },
 ];
 
@@ -263,10 +232,55 @@ function StatusBadge({ status }) {
   );
 }
 
-function AdminPanel() {
-  const [tab, setTab] = useState("dashboard");
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+function RecordCard({ id, url, headings, detail, title, children }) {
+  const cells = Children.toArray(children);
+  const actions = cells.find(cell => cell.props.className === "actions")?.props.children;
+  const fields = cells.flatMap((cell, index) => cell.props.className === "actions"
+    ? []
+    : [{ label: headings[index], content: cell.props.children }]);
+  const photo = fields.find(field => field.label === "Photo");
+  const status = fields.find(field => field.label === "Status");
+  const facts = fields.filter(field => field !== photo && (detail || field !== status));
+
+  if (!detail) {
+    return <article className="control-record">
+      {photo && <div className="control-thumbnail">{photo.content}</div>}
+      <div className="control-record-copy">
+        <a className="control-record-title" href={url}>{title || "Record #" + id}</a>
+        <dl>{facts.slice(0, 3).map(({ label, content }) =>
+          <div key={label}><dt>{label}</dt><dd>{content}</dd></div>
+        )}</dl>
+      </div>
+      <div className="control-record-end">
+        {status?.content}
+        <a className="control-button" href={url}>Open record <Icon name="arrow" /></a>
+      </div>
+    </article>;
+  }
+
+  return <div className="control-detail">
+    <article className="control-detail-main">
+      {photo && <div className="control-photo">{photo.content}</div>}
+      <h3>Record details</h3>
+      <dl>{facts.map(({ label, content }) =>
+        <div key={label}><dt>{label}</dt><dd>{content}</dd></div>
+      )}</dl>
+    </article>
+    {actions && <aside className="control-record-actions">
+      <h3>Record actions</h3>
+      <div className="actions">{actions}</div>
+    </aside>}
+  </div>;
+}
+
+function AdminPanel({ path }) {
+  const [section, query] = path.slice(2).split("?");
+  const [, requested, recordId] = section.split("/");
+  const tab = TABS.some(([key]) => key === requested) ? requested : "dashboard";
+  const overview = tab === "dashboard" || tab === "queue";
+  const listParams = new URLSearchParams(query);
+  const [search, setSearch] = useState(listParams.get("search") || "");
+  const [statusFilter, setStatusFilter] = useState(listParams.get("status") || "");
   const [items, setItems] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -279,18 +293,25 @@ function AdminPanel() {
   const [formError, setFormError] = useState("");
   const [pendingReject, setPendingReject] = useState(null);
   const [rejectionReason, setRejectionReason] = useState("");
+  const [decision, setDecision] = useState(null);
+  const [savingDecision, setSavingDecision] = useState(false);
+  const editorOpen = Boolean(draft || userDraft || pendingReject || decision);
+  const selected = recordId ? items.find(row => String(row.id) === recordId) : null;
+  const visibleItems = recordId ? (selected ? [selected] : []) : items;
+  const activeFilters = new URLSearchParams();
+  if (search.trim()) activeFilters.set("search", search.trim());
+  if (statusFilter) activeFilters.set("status", statusFilter);
+  const filterSuffix = activeFilters.size ? "?" + activeFilters : "";
+  const listUrl = adminLink(tab) + filterSuffix;
+  const recordUrl = id => adminLink(tab) + "/" + id + filterSuffix;
+  const recordTitle = row => row?.name || row?.place_name || row?.username || row?.origin_name || row?.action
+    || (recordId ? "Record #" + recordId : "");
 
   const reload = () => setReloadKey((key) => key + 1);
 
-  function openTab(nextTab) {
-    setTab(nextTab);
-    setSearch("");
-    setStatusFilter("");
-    setError("");
-    setDraft(null);
-    setUserDraft(null);
-    setPendingReject(null);
-  }
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [recordId, editorOpen]);
 
   useEffect(() => {
     if (tab === "reports") return;
@@ -313,7 +334,7 @@ function AdminPanel() {
       const query = params.toString();
 
       try {
-        if (tab === "dashboard") {
+        if (overview) {
           const summary = await request("/stats/");
           if (cancelled) return;
           setItems([]);
@@ -362,9 +383,14 @@ function AdminPanel() {
       cancelled = true;
       clearTimeout(timeout);
     };
-  }, [tab, search, statusFilter, reloadKey]);
+  }, [tab, overview, search, statusFilter, reloadKey]);
 
   async function act(path, options = {}, confirmText = "") {
+    if (/\/(approve|reject)\/$/.test(path) && recordId && !decision && !pendingReject) {
+      setDecision({ path, options, label: path.endsWith("/approve/") ? "Approve" : "Reject" });
+      return false;
+    }
+
     if (confirmText && !window.confirm(confirmText)) {
       return false;
     }
@@ -547,6 +573,27 @@ function AdminPanel() {
     reload();
   }
 
+  function exportSummary() {
+    const rows = [["Section", "Measure", "Count"]];
+    for (const card of DASHBOARD_CARDS) {
+      const count = card.getCount?.(stats);
+      if (count != null && Number.isFinite(Number(count))) rows.push([card.title, card.countLabel, Number(count)]);
+    }
+    const csv = rows.map((row) => row.join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "kotolagbe-admin-summary.csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  const queues = DASHBOARD_CARDS.filter(card => card.countLabel === "pending");
+  const counts = queues.map(card => card.getCount(stats));
+  const total = counts.every(count => count != null && Number.isFinite(Number(count)))
+    ? counts.reduce((sum, count) => sum + Number(count), 0)
+    : null;
+
   const moderation = stats?.moderation_enabled;
 
   const editableTab =
@@ -595,8 +642,7 @@ function AdminPanel() {
         <div className="admin-header-brand">
           <span className="admin-logo" aria-hidden="true"><img src={kotolagbeMark} alt="" /></span>
           <div className="admin-header-copy">
-            <p className="eyebrow">KOTOLAGBE / OPERATIONS</p>
-            <h1>Admin workspace</h1>
+            <h1>Admin control centre</h1>
             <p className="admin-header-description">
               Manage the directory, community submissions and platform activity.
             </p>
@@ -637,100 +683,86 @@ function AdminPanel() {
 
       {!needsLogin && (
         <>
-          <div className="admin-workspace">
-            <aside className="admin-sidebar">
-              <div className="admin-sidebar-heading">
-                <span>CONTROL CENTRE</span>
-                <span className="admin-sidebar-dot" />
-              </div>
-              <nav className="tabs" aria-label="Administration sections">
-                {TAB_GROUPS.map((group) => (
-                  <div className="admin-nav-group" key={group.label}>
-                    <p>{group.label}</p>
-                    {group.items.map(([key, label, icon]) => (
-                      <button
-                        type="button"
-                        key={key}
-                        className={tab === key ? "active" : ""}
-                        aria-current={tab === key ? "page" : undefined}
-                        onClick={() => openTab(key)}
-                      >
-                        <Icon name={icon} />
-                        <span>{label}</span>
-                        {tab === key && <span className="admin-nav-active-dot" />}
-                      </button>
-                    ))}
-                  </div>
-                ))}
-              </nav>
-              <div className="admin-sidebar-footer">
-                <span className="admin-sidebar-avatar">KL</span>
-                <span><strong>KotoLagbe</strong><small>Administration</small></span>
-              </div>
-            </aside>
-
-            <div className="admin-main">
+          <div className="admin-board-layout">
+            <div className="admin-main control-home">
+              {tab !== "dashboard" && <nav className="control-path" aria-label="Breadcrumb">
+                <a href="#/admin">Dashboard</a> / {recordId ? <><a href={listUrl}>{title}</a> / <strong>Record #{recordId}</strong></> : <strong>{title}</strong>}
+              </nav>}
               {tab === "reports" ? (
-                <AdminReports token={localStorage.getItem(TOKEN_KEY)} />
-              ) : tab === "dashboard" ? (
-                <section className="admin-dashboard" aria-labelledby="admin-dashboard-title">
+                <AdminReports token={localStorage.getItem(TOKEN_KEY)} recordId={recordId} />
+              ) : overview ? (
+                <section className="control-overview">
                   <div className="admin-dashboard-heading">
-                    <div>
-                      <p className="eyebrow">WORKSPACE / OVERVIEW</p>
-                      <h2 id="admin-dashboard-title">What would you like to manage?</h2>
-                      <p>Choose a control to open its dedicated workspace.</p>
+                    <h2>{tab === "dashboard" ? "Dashboard" : title}</h2>
+                    <button className="admin-export" type="button" disabled={!stats || loading || Boolean(error)} onClick={exportSummary}>
+                      Export report
+                    </button>
+                  </div>
+                  {loading && <p role="status">Loading workspace overview…</p>}
+                  {error && <p className="message error" role="alert">{error}</p>}
+                  {tab === "queue" ? (
+                    <div className="control-queue">
+                      {queues.map(card => (
+                        <a key={card.key} href={adminLink(card.key) + "?status=pending"}>
+                          <Icon name={card.icon} />
+                          <span>{card.title}<small>{card.description}</small></span>
+                          <strong>{card.getCount(stats) ?? "—"}</strong>
+                          <Icon name="arrow" />
+                        </a>
+                      ))}
+                      <a href={adminLink("reports")}><Icon name="flag" />Content reports<Icon name="arrow" /></a>
                     </div>
-                    <span className="admin-dashboard-status"><span /> Workspace overview</span>
-                  </div>
-
-                  {loading && <p className="admin-dashboard-message" role="status">Loading workspace overview…</p>}
-                  {error && <p className="admin-dashboard-message error" role="alert">{error}</p>}
-
-                  <div className="admin-control-grid">
-                    {DASHBOARD_CARDS.map((card) => {
-                      const count = card.getCount ? card.getCount(stats) : null;
-                      return (
-                        <button
-                          type="button"
-                          key={card.key}
-                          className={`admin-control-card tone-${card.tone}`}
-                          onClick={() => openTab(card.key)}
-                        >
-                          <span className="admin-control-card-top">
-                            <span className="admin-control-icon"><Icon name={card.icon} /></span>
-                            {count !== null && count !== undefined ? (
-                              <span className="admin-control-count">
-                                <strong>{count}</strong>
-                                <small>{card.countLabel}</small>
-                              </span>
-                            ) : (
-                              <span className="admin-control-open-hint">Open section</span>
-                            )}
-                          </span>
-                          <span className="admin-control-copy">
-                            <strong>{card.title}</strong>
-                            <small>{card.description}</small>
-                          </span>
-                          <span className="admin-control-card-footer">
-                            <span>Open control</span>
-                            <Icon name="arrow" />
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  ) : (
+                    <>
+                      <div className="control-summary">
+                        <div className="control-banner">
+                          <b>Review queue</b>
+                          <h3>{total ?? "—"} awaiting review</h3>
+                          <p>Pending submissions across {queues.length} queues</p>
+                          <a href="#/admin/queue">Open review queue</a>
+                        </div>
+                        <div className="control-counts">
+                          <h3>Directory at a glance</h3>
+                          {[
+                            ["places", "Places", stats?.places],
+                            ["locations", "Pending locations", stats?.pending_locations],
+                            ["users", "Members", stats?.users],
+                          ].map(([key, label, count]) => (
+                            <a key={key} href={adminLink(key) + (key === "locations" ? "?status=pending" : "")}>
+                              {label}<strong>{count ?? "—"}</strong>
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                      {TAB_GROUPS.slice(1).map(group => (
+                        <section className="control-group" key={group.label}>
+                          <h3>{group.label}</h3>
+                          <div className="control-grid">
+                            {group.items.map(([key, label, icon]) => (
+                              <a key={key} href={adminLink(key)}>
+                                <Icon name={icon} />
+                                <strong>{label}</strong>
+                                <span>{DASHBOARD_CARDS.find(card => card.key === key).description}</span>
+                              </a>
+                            ))}
+                          </div>
+                        </section>
+                      ))}
+                    </>
+                  )}
                 </section>
               ) : <>
+          <div hidden={editorOpen} className="control-list-page">
           <div className="admin-section-heading">
             <div>
-              <p className="eyebrow">MANAGE / {title.toUpperCase()}</p>
-              <h2>{title}</h2>
-              <p className="admin-section-description">
-                Review records, manage submissions and keep the directory up to date.
-              </p>
+              {recordId && <a className="control-back" href={listUrl}>← Back to {title.toLowerCase()}</a>}
+              <h2>{recordId ? recordTitle(selected) : title}</h2>
+              {!recordId && <p className="admin-section-description">
+                {DASHBOARD_CARDS.find(card => card.key === tab)?.description}
+              </p>}
             </div>
 
-            <div className="admin-heading-actions">
+            <div hidden={Boolean(recordId)} className="admin-heading-actions">
               <span className="admin-record-count">{items.length} records</span>
               {canAdd && (
                 <button
@@ -749,7 +781,7 @@ function AdminPanel() {
             </div>
           </div>
 
-          <div className="admin-filters">
+          <div hidden={Boolean(recordId)} className="admin-filters">
             {tab !== "activity" && (
               <label className="admin-search-field">
                 <Icon name="search" />
@@ -788,43 +820,34 @@ function AdminPanel() {
             <p className="message error">{error}</p>
           )}
 
-          {!loading && !error && items.length === 0 && (
-            <p className="message">Nothing to show.</p>
+          {!loading && !error && visibleItems.length === 0 && (
+            <p className="control-empty">{recordId ? "This record is no longer in the current list." : "No records match this view."}</p>
           )}
 
-          {!loading && items.length > 0 && (
-            <div className="table-wrap">
-              <table>
+          {!loading && visibleItems.length > 0 && (
+            <div className="control-records">
                 {tab === "places" && (
                   <>
-                    <thead>
-                      <tr>
-                        <th>Name</th>
-                        <th>Category</th>
-                        <th>Area</th>
-                        {moderation && <th>Status</th>}
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
+                    {visibleItems.map((place) => (
+                        <RecordCard key={place.id} id={place.id} title={recordTitle(place)}
+                          url={recordUrl(place.id)}
+                          detail={Boolean(recordId)} headings={["Name", "Category", "Area", ...(moderation ? ["Status"] : []), "Actions"]}>
 
-                    <tbody>
-                      {items.map((place) => (
-                        <tr key={place.id}>
-                          <td>{place.name}</td>
-                          <td>{place.category}</td>
-                          <td>{place.area}</td>
+                          <div>{place.name}</div>
+                          <div>{place.category}</div>
+                          <div>{place.area}</div>
 
                           {moderation && (
-                            <td>
+                            <div>
                               <StatusBadge status={place.status} />
-                            </td>
+                            </div>
                           )}
 
-                          <td className="actions">
+                          <div className="actions">
                             {moderation &&
                               place.status !== "approved" && (
                                 <button
-                                  type="button"
+                                  type="button" className="primary"
                                   onClick={() =>
                                     act(
                                       `/places/${place.id}/approve/`,
@@ -852,7 +875,7 @@ function AdminPanel() {
                               )}
 
                             <button
-                              type="button"
+                              type="button" className="primary"
                               onClick={() => {
                                 setFormError("");
                                 setDraft({ ...place });
@@ -874,38 +897,27 @@ function AdminPanel() {
                             >
                               Delete
                             </button>
-                          </td>
-                        </tr>
+                          </div>
+                        </RecordCard>
                       ))}
-                    </tbody>
                   </>
                 )}
 
                 {tab === "users" && (
                   <>
-                    <thead>
-                      <tr>
-                        <th>Username</th>
-                        <th>Full name</th>
-                        <th>Email</th>
-                        <th>Location</th>
-                        <th>Role</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
+                    {visibleItems.map((user) => (
+                        <RecordCard key={user.id} id={user.id} title={recordTitle(user)}
+                          url={recordUrl(user.id)}
+                          detail={Boolean(recordId)} headings={["Username", "Full name", "Email", "Location", "Role", "Status", "Actions"]}>
 
-                    <tbody>
-                      {items.map((user) => (
-                        <tr key={user.id}>
-                          <td>{user.username}</td>
-                          <td>{user.full_name}</td>
-                          <td>{user.email}</td>
-                          <td>{user.location}</td>
-                          <td>
+                          <div>{user.username}</div>
+                          <div>{user.full_name}</div>
+                          <div>{user.email}</div>
+                          <div>{user.location}</div>
+                          <div>
                             {user.is_staff ? "Admin" : "Member"}
-                          </td>
-                          <td>
+                          </div>
+                          <div>
                             <span
                               className={`badge ${
                                 user.is_active
@@ -915,12 +927,12 @@ function AdminPanel() {
                             >
                               {user.is_active ? "Active" : "Blocked"}
                             </span>
-                          </td>
+                          </div>
 
-                          <td className="actions">
+                          <div className="actions">
                             {!user.is_staff && (
                               <button
-                                type="button"
+                                type="button" className="primary"
                                 onClick={() => {
                                   setFormError("");
                                   setUserDraft({ ...user });
@@ -973,47 +985,36 @@ function AdminPanel() {
                                 Delete
                               </button>
                             )}
-                          </td>
-                        </tr>
+                          </div>
+                        </RecordCard>
                       ))}
-                    </tbody>
                   </>
                 )}
 
                 {tab === "locations" && (
                   <>
-                    <thead>
-                      <tr>
-                        <th>Name</th>
-                        <th>Area</th>
-                        <th>Coordinates</th>
-                        <th>Contributor</th>
-                        <th>Submitted</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
+                    {visibleItems.map((location) => (
+                        <RecordCard key={location.id} id={location.id} title={recordTitle(location)}
+                          url={recordUrl(location.id)}
+                          detail={Boolean(recordId)} headings={["Name", "Area", "Coordinates", "Contributor", "Submitted", "Status", "Actions"]}>
 
-                    <tbody>
-                      {items.map((location) => (
-                        <tr key={location.id}>
-                          <td>{location.name}</td>
-                          <td>{location.area}</td>
-                          <td>
+                          <div>{location.name}</div>
+                          <div>{location.area}</div>
+                          <div>
                             {location.latitude}, {location.longitude}
-                          </td>
-                          <td>
+                          </div>
+                          <div>
                             {location.contributor || "Admin / legacy"}
-                          </td>
-                          <td>{formatDate(location.submitted_at)}</td>
-                          <td>
+                          </div>
+                          <div>{formatDate(location.submitted_at)}</div>
+                          <div>
                             <StatusBadge status={location.status} />
-                          </td>
+                          </div>
 
-                          <td className="actions">
+                          <div className="actions">
                             {location.status !== "approved" && (
                               <button
-                                type="button"
+                                type="button" className="primary"
                                 onClick={() =>
                                   act(
                                     `/locations/${location.id}/approve/`,
@@ -1040,7 +1041,7 @@ function AdminPanel() {
                             )}
 
                             <button
-                              type="button"
+                              type="button" className="primary"
                               onClick={() => {
                                 setFormError("");
                                 setDraft({ ...location });
@@ -1062,38 +1063,31 @@ function AdminPanel() {
                             >
                               Delete
                             </button>
-                          </td>
-                        </tr>
+                          </div>
+                        </RecordCard>
                       ))}
-                    </tbody>
                   </>
                 )}
 
                 {tab === "transport-modes" && (
                   <>
-                    <thead>
-                      <tr>
-                        <th>Mode</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
+                    {visibleItems.map((mode) => (
+                        <RecordCard key={mode.id} id={mode.id} title={recordTitle(mode)}
+                          url={recordUrl(mode.id)}
+                          detail={Boolean(recordId)} headings={["Mode", "Status", "Actions"]}>
 
-                    <tbody>
-                      {items.map((mode) => (
-                        <tr key={mode.id}>
-                          <td>{mode.name}</td>
-                          <td>
+                          <div>{mode.name}</div>
+                          <div>
                             <StatusBadge
                               status={
                                 mode.is_active ? "approved" : "rejected"
                               }
                             />
-                          </td>
+                          </div>
 
-                          <td className="actions">
+                          <div className="actions">
                             <button
-                              type="button"
+                              type="button" className="primary"
                               onClick={() => {
                                 setFormError("");
                                 setDraft({ ...mode });
@@ -1117,7 +1111,7 @@ function AdminPanel() {
                               </button>
                             ) : (
                               <button
-                                type="button"
+                                type="button" className="primary"
                                 onClick={() =>
                                   act(
                                     `/transport-modes/${mode.id}/activate/`,
@@ -1142,51 +1136,39 @@ function AdminPanel() {
                             >
                               Delete
                             </button>
-                          </td>
-                        </tr>
+                          </div>
+                        </RecordCard>
                       ))}
-                    </tbody>
                   </>
                 )}
 
                 {tab === "fares" && (
                   <>
-                    <thead>
-                      <tr>
-                        <th>Origin</th>
-                        <th>Destination</th>
-                        <th>Mode</th>
-                        <th>Fare (BDT)</th>
-                        <th>Contributor</th>
-                        <th>Submitted</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
+                    {visibleItems.map((fare) => (
+                        <RecordCard key={fare.id} id={fare.id} title={recordTitle(fare)}
+                          url={recordUrl(fare.id)}
+                          detail={Boolean(recordId)} headings={["Origin", "Destination", "Mode", "Fare (BDT)", "Contributor", "Submitted", "Status", "Actions"]}>
 
-                    <tbody>
-                      {items.map((fare) => (
-                        <tr key={fare.id}>
-                          <td>
+                          <div>
                             {fare.origin_name}
                             <small>{fare.origin_place ? "Place" : "Location"} · {fare.origin_area}</small>
-                          </td>
-                          <td>
+                          </div>
+                          <div>
                             {fare.destination_name}
                             <small>{fare.destination_place ? "Place" : "Location"} · {fare.destination_area}</small>
-                          </td>
-                          <td>{fare.transport_mode_name}{fare.route_notes && <small>{fare.route_notes}</small>}</td>
-                          <td>{Number(fare.fare) === 0 ? "Free" : "৳" + fare.fare}</td>
-                          <td>{fare.contributor}</td>
-                          <td>{formatDate(fare.submitted_at)}</td>
-                          <td>
+                          </div>
+                          <div>{fare.transport_mode_name}{fare.route_notes && <small>{fare.route_notes}</small>}</div>
+                          <div>{Number(fare.fare) === 0 ? "Free" : "৳" + fare.fare}</div>
+                          <div>{fare.contributor}</div>
+                          <div>{formatDate(fare.submitted_at)}</div>
+                          <div>
                             <StatusBadge status={fare.status} />
-                          </td>
+                          </div>
 
-                          <td className="actions">
+                          <div className="actions">
                             {fare.status !== "approved" && (
                               <button
-                                type="button"
+                                type="button" className="primary"
                                 onClick={() =>
                                   act(
                                     `/fares/${fare.id}/approve/`,
@@ -1212,48 +1194,36 @@ function AdminPanel() {
                                 Reject
                               </button>
                             )}
-                          </td>
-                        </tr>
+                          </div>
+                        </RecordCard>
                       ))}
-                    </tbody>
                   </>
                 )}
 
                 {tab === "items" && (
                   <>
-                    <thead>
-                      <tr>
-                        <th>Place</th>
-                        <th>Item</th>
-                        <th>Category</th>
-                        <th>Contributor</th>
-                        <th>Submitted</th>
-                        <th>Status</th>
-                        <th>Rejection reason</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
+                    {visibleItems.map((item) => (
+                        <RecordCard key={item.id} id={item.id} title={recordTitle(item)}
+                          url={recordUrl(item.id)}
+                          detail={Boolean(recordId)} headings={["Place", "Item", "Category", "Contributor", "Submitted", "Status", "Rejection reason", "Actions"]}>
 
-                    <tbody>
-                      {items.map((item) => (
-                        <tr key={item.id}>
-                          <td>{item.place_name}</td>
-                          <td>
+                          <div>{item.place_name}</div>
+                          <div>
                             {item.name}
                             <small>{item.description}</small>
-                          </td>
-                          <td>{item.category}</td>
-                          <td>{item.contributor}</td>
-                          <td>{formatDate(item.created_at)}</td>
-                          <td>
+                          </div>
+                          <div>{item.category}</div>
+                          <div>{item.contributor}</div>
+                          <div>{formatDate(item.created_at)}</div>
+                          <div>
                             <StatusBadge status={item.status} />
-                          </td>
-                          <td>{item.rejection_reason || "—"}</td>
+                          </div>
+                          <div>{item.rejection_reason || "—"}</div>
 
-                          <td className="actions">
+                          <div className="actions">
                             {item.status !== "approved" && (
                               <button
-                                type="button"
+                                type="button" className="primary"
                                 onClick={() =>
                                   act(
                                     `/items/${item.id}/approve/`,
@@ -1275,49 +1245,36 @@ function AdminPanel() {
                                 Reject
                               </button>
                             )}
-                          </td>
-                        </tr>
+                          </div>
+                        </RecordCard>
                       ))}
-                    </tbody>
                   </>
                 )}
 
                 {tab === "item-prices" && (
                   <>
-                    <thead>
-                      <tr>
-                        <th>Place</th>
-                        <th>Item</th>
-                        <th>Item status</th>
-                        <th>Price</th>
-                        <th>Contributor</th>
-                        <th>Submitted</th>
-                        <th>Status</th>
-                        <th>Rejection reason</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
+                    {visibleItems.map((price) => (
+                        <RecordCard key={price.id} id={price.id} title={recordTitle(price)}
+                          url={recordUrl(price.id)}
+                          detail={Boolean(recordId)} headings={["Place", "Item", "Item status", "Price", "Contributor", "Submitted", "Status", "Rejection reason", "Actions"]}>
 
-                    <tbody>
-                      {items.map((price) => (
-                        <tr key={price.id}>
-                          <td>{price.place_name}</td>
-                          <td>{price.item_name}</td>
-                          <td>
+                          <div>{price.place_name}</div>
+                          <div>{price.item_name}</div>
+                          <div>
                             <StatusBadge status={price.item_status} />
-                          </td>
-                          <td>৳{price.price}</td>
-                          <td>{price.contributor}</td>
-                          <td>{formatDate(price.submitted_at)}</td>
-                          <td>
+                          </div>
+                          <div>৳{price.price}</div>
+                          <div>{price.contributor}</div>
+                          <div>{formatDate(price.submitted_at)}</div>
+                          <div>
                             <StatusBadge status={price.status} />
-                          </td>
-                          <td>{price.rejection_reason || "—"}</td>
+                          </div>
+                          <div>{price.rejection_reason || "—"}</div>
 
-                          <td className="actions">
+                          <div className="actions">
                             {price.status !== "approved" && (
                               <button
-                                type="button"
+                                type="button" className="primary"
                                 disabled={price.item_status !== "approved"}
                                 title={
                                   price.item_status !== "approved"
@@ -1349,35 +1306,23 @@ function AdminPanel() {
                                 Reject
                               </button>
                             )}
-                          </td>
-                        </tr>
+                          </div>
+                        </RecordCard>
                       ))}
-                    </tbody>
                   </>
                 )}
 
                 {tab === "visits" && (
                   <>
-                    <thead>
-                      <tr>
-                        <th>Place</th>
-                        <th>Contributor</th>
-                        <th>Visit items</th>
-                        <th>Total spend</th>
-                        <th>Submitted</th>
-                        <th>Status</th>
-                        <th>Rejection reason</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
+                    {visibleItems.map((visit) => (
+                        <RecordCard key={visit.id} id={visit.id} title={recordTitle(visit)}
+                          url={recordUrl(visit.id)}
+                          detail={Boolean(recordId)} headings={["Place", "Contributor", "Visit items", "Total spend", "Submitted", "Status", "Rejection reason", "Actions"]}>
 
-                    <tbody>
-                      {items.map((visit) => (
-                        <tr key={visit.id}>
-                          <td>{visit.place_name}</td>
-                          <td>{visit.contributor}</td>
+                          <div>{visit.place_name}</div>
+                          <div>{visit.contributor}</div>
 
-                          <td>
+                          <div>
                             {Array.isArray(visit.items) &&
                             visit.items.length > 0 ? (
                               visit.items.map((line, index) => (
@@ -1396,26 +1341,26 @@ function AdminPanel() {
                             ) : (
                               "No item details"
                             )}
-                          </td>
+                          </div>
 
-                          <td>
+                          <div>
                             <strong>৳{visit.total_spend}</strong>
-                          </td>
+                          </div>
 
-                          <td>{formatDate(visit.created_at)}</td>
+                          <div>{formatDate(visit.created_at)}</div>
 
-                          <td>
+                          <div>
                             <StatusBadge status={visit.status} />
-                          </td>
+                          </div>
 
-                          <td>
+                          <div>
                             {visit.rejection_reason || "—"}
-                          </td>
+                          </div>
 
-                          <td className="actions">
+                          <div className="actions">
                             {visit.status !== "approved" && (
                               <button
-                                type="button"
+                                type="button" className="primary"
                                 onClick={() =>
                                   act(
                                     `/visits/${visit.id}/approve/`,
@@ -1442,45 +1387,33 @@ function AdminPanel() {
                                 Reject
                               </button>
                             )}
-                          </td>
-                        </tr>
+                          </div>
+                        </RecordCard>
                       ))}
-                    </tbody>
                   </>
                 )}
 
                 {tab === "reviews" && (
                   <>
-                    <thead>
-                      <tr>
-                        <th>Place</th>
-                        <th>User</th>
-                        <th>Rating</th>
-                        <th>Comment</th>
-                        <th>Submitted</th>
-                        <th>Status</th>
-                        <th>Rejection reason</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
+                    {visibleItems.map((review) => (
+                        <RecordCard key={review.id} id={review.id} title={recordTitle(review)}
+                          url={recordUrl(review.id)}
+                          detail={Boolean(recordId)} headings={["Place", "User", "Rating", "Comment", "Submitted", "Status", "Rejection reason", "Actions"]}>
 
-                    <tbody>
-                      {items.map((review) => (
-                        <tr key={review.id}>
-                          <td>{review.place_name}</td>
-                          <td>{review.username}</td>
-                          <td>{review.rating}/5</td>
-                          <td>{review.comment || "—"}</td>
-                          <td>{formatDate(review.created_at)}</td>
-                          <td>
+                          <div>{review.place_name}</div>
+                          <div>{review.username}</div>
+                          <div>{review.rating}/5</div>
+                          <div>{review.comment || "—"}</div>
+                          <div>{formatDate(review.created_at)}</div>
+                          <div>
                             <StatusBadge status={review.status} />
-                          </td>
-                          <td>{review.rejection_reason || "—"}</td>
+                          </div>
+                          <div>{review.rejection_reason || "—"}</div>
 
-                          <td className="actions">
+                          <div className="actions">
                             {review.status !== "approved" && (
                               <button
-                                type="button"
+                                type="button" className="primary"
                                 onClick={() =>
                                   act(
                                     `/reviews/${review.id}/approve/`,
@@ -1506,32 +1439,20 @@ function AdminPanel() {
                                 Reject
                               </button>
                             )}
-                          </td>
-                        </tr>
+                          </div>
+                        </RecordCard>
                       ))}
-                    </tbody>
                   </>
                 )}
 
                 {tab === "photos" && (
                   <>
-                    <thead>
-                      <tr>
-                        <th>Photo</th>
-                        <th>Place</th>
-                        <th>Contributor</th>
-                        <th>Caption</th>
-                        <th>Submitted</th>
-                        <th>Status</th>
-                        <th>Rejection reason</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
+                    {visibleItems.map((photo) => (
+                        <RecordCard key={photo.id} id={photo.id} title={recordTitle(photo)}
+                          url={recordUrl(photo.id)}
+                          detail={Boolean(recordId)} headings={["Photo", "Place", "Contributor", "Caption", "Submitted", "Status", "Rejection reason", "Actions"]}>
 
-                    <tbody>
-                      {items.map((photo) => (
-                        <tr key={photo.id}>
-                          <td>
+                          <div>
                             <a
                               href={photo.image}
                               target="_blank"
@@ -1546,21 +1467,21 @@ function AdminPanel() {
                                 }
                               />
                             </a>
-                          </td>
+                          </div>
 
-                          <td>{photo.place_name}</td>
-                          <td>{photo.username}</td>
-                          <td>{photo.caption || "—"}</td>
-                          <td>{formatDate(photo.created_at)}</td>
-                          <td>
+                          <div>{photo.place_name}</div>
+                          <div>{photo.username}</div>
+                          <div>{photo.caption || "—"}</div>
+                          <div>{formatDate(photo.created_at)}</div>
+                          <div>
                             <StatusBadge status={photo.status} />
-                          </td>
-                          <td>{photo.rejection_reason || "—"}</td>
+                          </div>
+                          <div>{photo.rejection_reason || "—"}</div>
 
-                          <td className="actions">
+                          <div className="actions">
                             {photo.status !== "approved" && (
                               <button
-                                type="button"
+                                type="button" className="primary"
                                 onClick={() =>
                                   act(
                                     `/photos/${photo.id}/approve/`,
@@ -1586,55 +1507,66 @@ function AdminPanel() {
                                 Reject
                               </button>
                             )}
-                          </td>
-                        </tr>
+                          </div>
+                        </RecordCard>
                       ))}
-                    </tbody>
                   </>
                 )}
 
                 {tab === "activity" && (
                   <>
-                    <thead>
-                      <tr>
-                        <th>When</th>
-                        <th>Administrator</th>
-                        <th>Action</th>
-                        <th>Record</th>
-                        <th>Details</th>
-                      </tr>
-                    </thead>
+                    {visibleItems.map((log) => (
+                        <RecordCard key={log.id} id={log.id} title={recordTitle(log)}
+                          url={recordUrl(log.id)}
+                          detail={Boolean(recordId)} headings={["When", "Administrator", "Action", "Record", "Details"]}>
 
-                    <tbody>
-                      {items.map((log) => (
-                        <tr key={log.id}>
-                          <td>{formatDate(log.created_at)}</td>
-                          <td>{log.actor_username}</td>
-                          <td>{log.action}</td>
-                          <td>
+                          <div>{formatDate(log.created_at)}</div>
+                          <div>{log.actor_username}</div>
+                          <div>{log.action}</div>
+                          <div>
                             {log.entity} #{log.entity_id}
-                          </td>
-                          <td>{log.summary}</td>
-                        </tr>
+                          </div>
+                          <div>{log.summary}</div>
+                        </RecordCard>
                       ))}
-                    </tbody>
                   </>
                 )}
-              </table>
             </div>
           )}
-              </>}
-            </div>
           </div>
-        </>
+              </>}
+      {decision && (
+        <div className="control-form-page">
+          <form className="control-form" onSubmit={async event => {
+            event.preventDefault();
+            setSavingDecision(true);
+            try {
+              if (!savingDecision && await act(decision.path, decision.options)) {
+                setDecision(null);
+                if (statusFilter === "pending") window.location.assign(listUrl);
+              }
+            } finally {
+              setSavingDecision(false);
+            }
+          }}>
+            <p className="control-form-section">{title}</p>
+            <h2>{decision.label} submission</h2>
+            <p>{recordTitle(selected)}</p>
+            {error && <p role="alert" className="form-error">{error}</p>}
+            <div className="modal-actions">
+              <button type="button" disabled={savingDecision} onClick={() => setDecision(null)}>Cancel</button>
+              <button type="submit" className="primary" disabled={savingDecision}>Confirm {decision.label.toLowerCase() === "approve" ? "approval" : "rejection"}</button>
+            </div>
+          </form>
+        </div>
       )}
-
       {draft && (
-        <div className="modal-backdrop">
+        <div className="control-form-page">
           <form
-            className="modal"
+            className="control-form"
             onSubmit={editableTab ? saveRecord : savePlace}
           >
+            <p className="control-form-section">{title}</p>
             <h2>
               {draft.id ? "Edit" : "Add"}{" "}
               {tab === "locations"
@@ -1682,6 +1614,7 @@ function AdminPanel() {
               </label>
             ))}
 
+            {error && <p role="alert" className="form-error">{error}</p>}
             {formError && (
               <p className="form-error">{formError}</p>
             )}
@@ -1703,8 +1636,9 @@ function AdminPanel() {
       )}
 
       {userDraft && (
-        <div className="modal-backdrop">
-          <form className="modal" onSubmit={saveUser}>
+        <div className="control-form-page">
+          <form className="control-form" onSubmit={saveUser}>
+            <p className="control-form-section">{title}</p>
             <h2>Edit user</h2>
 
             {USER_FIELDS.map(([key, label]) => (
@@ -1760,6 +1694,7 @@ function AdminPanel() {
               </select>
             </label>
 
+            {error && <p role="alert" className="form-error">{error}</p>}
             {formError && (
               <p className="form-error">{formError}</p>
             )}
@@ -1781,8 +1716,9 @@ function AdminPanel() {
       )}
 
       {pendingReject && (
-        <div className="modal-backdrop">
-          <form className="modal" onSubmit={confirmReject}>
+        <div className="control-form-page">
+          <form className="control-form" onSubmit={confirmReject}>
+            <p className="control-form-section">{title}</p>
             <h2>Reject {pendingReject.label}</h2>
 
             <p className="message">
@@ -1803,6 +1739,7 @@ function AdminPanel() {
               />
             </label>
 
+            {error && <p role="alert" className="form-error">{error}</p>}
             {formError && (
               <p className="form-error">{formError}</p>
             )}
@@ -1822,6 +1759,11 @@ function AdminPanel() {
           </form>
         </div>
       )}
+            </div>
+          </div>
+        </>
+      )}
+
     </section>
   );
 }

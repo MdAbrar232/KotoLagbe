@@ -1,6 +1,6 @@
 import Icon from "../Icon.jsx";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Login from "../login.jsx";
 import { apiRequest } from "../services/api.js";
 import { useApiData } from "../services/useApiData.js";
@@ -9,10 +9,10 @@ import TransportMap from "./TransportMap.jsx";
 import "./Transport.css";
 
 const sections = [
-  ["approved", "Find fares", "tag"],
-  ["community", "Community submissions", "chat"],
-  ["submit", "Submit a route", "route"],
-  ["locations", "Locations", "pin"],
+  ["approved", "Journey planner", "route"],
+  ["community", "Community fares", "chat"],
+  ["submit", "Submit a fare", "tag"],
+  ["locations", "Stops & locations", "pin"],
 ];
 
 const blankRoute = {
@@ -512,15 +512,105 @@ function SubmitRoute({
   );
 }
 
+function TripsToExplore({ fares, stops, places, onChoose }) {
+  const trips = new Map();
+  for (const fare of fares) {
+    const start = fare.origin_endpoint;
+    const end = fare.destination_endpoint;
+    if (!start?.id || !end?.id) continue;
+    const origin = start.type + ":" + start.id;
+    const destination = end.type + ":" + end.id;
+    const key = origin + "/" + destination;
+    if (origin === destination || trips.has(key)) continue;
+    const from = getSelectedEndpoint(origin, stops, places);
+    const to = getSelectedEndpoint(destination, stops, places);
+    if (!from || !to || !["location", "place"].includes(start.type) ||
+        !["location", "place"].includes(end.type)) continue;
+    trips.set(key, { origin, destination, from: from.name, to: to.name, fare });
+    if (trips.size === 3) break;
+  }
+
+  if (!trips.size) return null;
+  return (
+    <section className="tr-panel tr-examples">
+      <h2>Trips to explore</h2>
+      {[...trips.values()].map(({ origin, destination, from, to, fare }) => (
+        <button type="button" key={fare.id} onClick={() => onChoose({ origin, destination, mode: "" })}>
+          <Icon name="route" />
+          <span>{from} to {to}<small>{fare.mode_name} · Reported fare</small></span>
+          <strong>{currency.format(fare.fare)}</strong>
+        </button>
+      ))}
+    </section>
+  );
+}
+
+function FareComparison({ rows, options, onChoose }) {
+  const [order, setOrder] = useState("minimum_fare");
+  const sorted = [...rows].sort((left, right) => Number(left[order]) - Number(right[order]));
+  return (
+    <section className="tr-panel tr-comparison">
+      <div className="tr-heading">
+        <h2>Fare comparison</h2>
+        <label>Sort by{" "}
+          <select value={order} onChange={event => setOrder(event.target.value)}>
+            <option value="minimum_fare">Lowest fare</option>
+            <option value="average_fare">Lowest average</option>
+          </select>
+        </label>
+      </div>
+      {!rows.length && <p>No approved fares for this route yet.</p>}
+      <ul className="tr-summary-list">
+        {sorted.map(row => {
+          const option = options.find(item => item.name === row.transport_mode);
+          return (
+            <li key={row.transport_mode}>
+              <strong className="tr-summary-mode">{row.transport_mode}</strong>
+              <div><small>Average fare</small><strong>{currency.format(row.average_fare)}</strong></div>
+              <div><small>Fare range</small>
+                <strong>{currency.format(row.minimum_fare)} – {currency.format(row.maximum_fare)}</strong>
+              </div>
+              <div>
+                <small className="tr-summary-count">
+                  {row.submission_count} {row.submission_count === 1 ? "submission" : "submissions"}
+                </small>
+                {option && <button className="tr-link" onClick={() => onChoose(option)}>View fares</button>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 export default function TransportPage({
+  path,
+  initialDestination,
   token,
   onSignedIn,
   onRegister,
   onBack,
   onOpenPlace,
 }) {
-  const [page, setPage] = useState("approved");
-  const [route, setRoute] = useState(blankRoute);
+  const section = path.split("/")[2];
+  const page = sections.some(([key]) => key === section) ? section : "approved";
+  const results = useRef(null);
+  const reports = useRef(null);
+
+  function setPage(key) {
+    window.location.assign(key === "approved" ? "#/transport" : "#/transport/" + key);
+    window.scrollTo(0, 0);
+  }
+
+  function showSection(ref) {
+    ref.current?.focus({ preventScroll: true });
+    ref.current?.scrollIntoView({ block: "start" });
+  }
+  const [route, setRoute] = useState(() => ({
+    ...blankRoute,
+    destination: initialDestination ? `place:${initialDestination.id}` : "",
+  }));
   const [login, setLogin] = useState(false);
   const [notice, setNotice] = useState("");
 
@@ -528,22 +618,13 @@ export default function TransportPage({
   const places = useApiData("/places/");
   const modes = useApiData("/transport/modes/");
 
+  const directory = initialDestination && !places.rows.some((row) => row.id === initialDestination.id)
+    ? [...places.rows, initialDestination]
+    : places.rows;
   const complete = Boolean(route.origin && route.destination);
-
-  const routeEndpoints = complete
-    ? {
-        origin: getSelectedEndpoint(
-          route.origin,
-          stops.rows,
-          places.rows
-        ),
-        destination: getSelectedEndpoint(
-          route.destination,
-          stops.rows,
-          places.rows
-        ),
-      }
-    : null;
+  const origin = getSelectedEndpoint(route.origin, stops.rows, directory);
+  const destination = getSelectedEndpoint(route.destination, stops.rows, directory);
+  const routeEndpoints = complete ? { origin, destination } : null;
 
   const originType =
     endpointType(route.origin) === "external"
@@ -615,7 +696,9 @@ export default function TransportPage({
   function selectMarker(type, id) {
     const endpoint = `${type}:${id}`;
 
-    if (!route.origin || route.destination) {
+    if (!route.origin && route.destination) {
+      if (endpoint !== endpointKey(route.destination)) changeEnd("origin", endpoint);
+    } else if (!route.origin || route.destination) {
       setRoute({
         origin: endpoint,
         destination: "",
@@ -695,15 +778,6 @@ export default function TransportPage({
         ← Back to places
       </button>
 
-      <header className="tr-header">
-        <span className="route-emblem" aria-hidden="true"><Icon name="route" /></span>
-        <div className="tr-header-copy">
-          <span className="tr-eyebrow">KOTOLAGBE TRANSPORT</span>
-          <h1>Transport routes and fares</h1>
-          <p>Plan a journey, explore Dhaka on the map and compare community fare information.</p>
-        </div>
-      </header>
-
       <nav className="tr-sections" aria-label="Transport sections">
         {sections.map(([key, label, icon]) => (
           <button
@@ -720,7 +794,14 @@ export default function TransportPage({
         ))}
       </nav>
 
-      {notice && <p role="status">{notice}</p>}
+      <header className="tr-header">
+        <div className="tr-header-copy">
+          <h1>{page === "approved" ? "Get around Dhaka" : sections.find(([key]) => key === page)[1]}</h1>
+          {page === "approved" && <p>Compare fares and plan your journey across the city.</p>}
+        </div>
+      </header>
+
+      {notice && page === "community" && <p role="status">{notice}</p>}
 
       {page === "locations" ? (
         <LoadState lists={[stops]} onSignIn={signIn}>
@@ -729,6 +810,16 @@ export default function TransportPage({
 
             <LocationDirectory
               locations={stops.rows}
+              onStart={stop => {
+                const origin = "location:" + stop.id;
+                setRoute(old => ({
+                  origin,
+                  destination: old.destination === origin ? "" : old.destination,
+                  mode: "",
+                }));
+                setNotice("");
+                setPage("approved");
+              }}
               token={token}
               onSignIn={signIn}
             />
@@ -740,8 +831,7 @@ export default function TransportPage({
             <section className="tr-panel tr-route-panel" aria-label="Journey planner">
               <div className="tr-heading">
                 <div>
-                  <span className="tr-step-label">01 / ROUTE DETAILS</span>
-                  <h2>Plan your journey</h2>
+                  <h2>Your journey</h2>
                 </div>
                 <button className="tr-link" onClick={clearRoute}>
                   Clear route
@@ -758,16 +848,29 @@ export default function TransportPage({
                   value={route.origin}
                   exclude={endpointKey(route.destination)}
                   stops={stops.rows}
-                  places={places.rows}
+                  places={directory}
                   onChange={(key) => changeEnd("origin", key)}
                 />
 
+                <button
+                  type="button"
+                  className="tr-swap"
+                  aria-label="Swap origin and destination"
+                  disabled={!route.origin && !route.destination}
+                  onClick={() => setRoute(old => ({
+                    origin: old.destination,
+                    destination: old.origin,
+                    mode: "",
+                  }))}
+                >
+                  <Icon name="sort" />
+                </button>
                 <EndpointSelect
                   name="Destination"
                   value={route.destination}
                   exclude={endpointKey(route.origin)}
                   stops={stops.rows}
-                  places={places.rows}
+                  places={directory}
                   onChange={(key) => changeEnd("destination", key)}
                 />
 
@@ -795,6 +898,12 @@ export default function TransportPage({
                 </label>
               </div>
 
+              {page === "approved" && (
+                <button className="tr-compare" disabled={!complete} onClick={() => showSection(results)}>
+                  <Icon name="search" /> Compare routes
+                </button>
+              )}
+
               {(route.origin || route.destination) && (
                 <div className="tr-route-preview" aria-live="polite">
                   <div className="tr-route-preview-stop">
@@ -802,7 +911,7 @@ export default function TransportPage({
                     <div>
                       <small>STARTING POINT</small>
                       <strong>
-                        {routeEndpoints?.origin?.name || "Choose an origin"}
+                        {origin?.name || "Choose an origin"}
                       </strong>
                     </div>
                   </div>
@@ -812,7 +921,7 @@ export default function TransportPage({
                     <div>
                       <small>DESTINATION</small>
                       <strong>
-                        {routeEndpoints?.destination?.name || "Choose a destination"}
+                        {destination?.name || "Choose a destination"}
                       </strong>
                     </div>
                   </div>
@@ -841,7 +950,6 @@ export default function TransportPage({
               <section className="tr-panel tr-map-panel" aria-label="Interactive route map">
                 <div className="tr-heading">
                   <div>
-                    <span className="tr-step-label">02 / EXPLORE</span>
                     <h2>{page === "submit" ? "Select route locations" : "Explore the map"}</h2>
                   </div>
                   <span className="tr-live-label"><i /> Interactive map</span>
@@ -851,7 +959,7 @@ export default function TransportPage({
                 </p>
                 <TransportMap
                   locations={stops.rows}
-                  places={places.rows}
+                  places={directory}
                   onSelectEndpoint={selectMarker}
                   onSelectExternalEndpoint={selectExternalEndpoint}
                   onOpenPlace={onOpenPlace}
@@ -862,37 +970,31 @@ export default function TransportPage({
           </div>
 
           {page === "approved" && (
-            <>
+            <div className="tr-results" ref={results} tabIndex={-1}>
+              {complete && databaseRoute && (
+                <div className="tr-trip-title">
+                  <h2>{origin?.name} to {destination?.name}</h2>
+                  <button className="tr-link" onClick={() => window.scrollTo(0, 0)}>Edit journey</button>
+                </div>
+              )}
+              {!route.origin && !route.destination && (
+                <TripsToExplore fares={list.rows} stops={stops.rows} places={directory}
+                  onChoose={trip => {
+                    setRoute(trip);
+                    window.scrollTo(0, 0);
+                  }}
+                />
+              )}
               {complete && databaseRoute ? (
                 <LoadState lists={[summary]}>
-                  <section className="tr-panel">
-                    <h3>Fare summary</h3>
-
-                    {summary.data?.transport_options?.length ? (
-                      <ul className="tr-summary-list">
-                        {summary.data.transport_options.map((row) => (
-                          <li key={row.transport_mode}>
-                            <strong className="tr-summary-mode">{row.transport_mode}</strong>
-                            <div>
-                              <small>Average fare</small>
-                              <strong>{currency.format(row.average_fare)}</strong>
-                            </div>
-                            <div>
-                              <small>Fare range</small>
-                              <strong>
-                                {currency.format(row.minimum_fare)} – {currency.format(row.maximum_fare)}
-                              </strong>
-                            </div>
-                            <small className="tr-summary-count">
-                              {row.submission_count} {row.submission_count === 1 ? "submission" : "submissions"}
-                            </small>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p>No approved fares for this route yet.</p>
-                    )}
-                  </section>
+                  <FareComparison
+                    rows={summary.data?.transport_options || []}
+                    options={options}
+                    onChoose={option => {
+                      setRoute(old => ({ ...old, mode: String(option.id) }));
+                      showSection(reports);
+                    }}
+                  />
                 </LoadState>
               ) : complete ? (
                 <section className="tr-panel">
@@ -911,14 +1013,16 @@ export default function TransportPage({
                 </section>
               ) : null}
 
-              <Contributions
-                list={list}
-                token={token}
-                onSignIn={signIn}
-                community={false}
-                refresh={refresh}
-              />
-            </>
+              <div ref={reports} className="tr-reports" tabIndex={-1}>
+                <Contributions
+                  list={list}
+                  token={token}
+                  onSignIn={signIn}
+                  community={false}
+                  refresh={refresh}
+                />
+              </div>
+            </div>
           )}
 
           {page === "submit" && (

@@ -118,8 +118,8 @@ html, body, #root, .app { background: var(--paper); color: var(--ink); }
 .admin .modal-actions button.primary:hover,
 .admin-main .report-decision button:hover { background: var(--action-hover); }
 .login-box { border-color: var(--line); background: #ffffff; }
-.auth-intro { background-image: linear-gradient(0deg, rgb(12 59 46 / 83%), rgb(12 59 46 / 14%) 65%), url("./assets/guide/dhaka.webp"); }
-.profile-cover { background-image: linear-gradient(90deg, rgb(12 59 46 / 72%), rgb(109 151 115 / 12%) 60%), url("./assets/guide/neighbourhood.webp"); }
+.auth-intro { background-image: linear-gradient(0deg, rgb(12 59 46 / 83%), rgb(12 59 46 / 14%) 65%), url("./assets/photos/city-at-night.jpg"); }
+.profile-cover { background-image: linear-gradient(90deg, rgb(12 59 46 / 72%), rgb(109 151 115 / 12%) 60%), url("./assets/photos/dhaka-aerial.jpg"); }
 .profile-avatar { background: var(--accent); color: var(--on-accent); }
 .profile-member-label { background: var(--tint); color: var(--action); }
 
@@ -129,7 +129,7 @@ html, body, #root, .app { background: var(--paper); color: var(--ink); }
   background-color: #0c3b2e;
   background-image:
     linear-gradient(90deg, rgb(12 59 46 / 96%) 24%, rgb(12 59 46 / 88%) 55%, rgb(12 59 46 / 30%) 100%),
-    url("./assets/guide/transit.webp");
+    url("./assets/photos/city-at-night.jpg");
   color: #ffffff;
 }
 .transport-discovery p { color: #f8faf7; }

@@ -186,6 +186,7 @@ function OsrmRoute({ endpoints, onResult }) {
     onResultRef.current = onResult;
   }, [onResult]);
 
+  const hasEndpoints = Boolean(endpoints?.origin && endpoints?.destination);
   const originLat = endpoints?.origin?.coordinates?.[0] ?? null;
   const originLng = endpoints?.origin?.coordinates?.[1] ?? null;
   const destinationLat =
@@ -194,7 +195,7 @@ function OsrmRoute({ endpoints, onResult }) {
     endpoints?.destination?.coordinates?.[1] ?? null;
 
   useEffect(() => {
-    if (!endpoints?.origin || !endpoints?.destination) {
+    if (!hasEndpoints) {
       onResultRef.current(null);
       return undefined;
     }
@@ -282,6 +283,7 @@ function OsrmRoute({ endpoints, onResult }) {
 
     return () => controller.abort();
   }, [
+    hasEndpoints,
     originLat,
     originLng,
     destinationLat,
@@ -352,8 +354,8 @@ export default function TransportMap({
 }) {
   const mapRef = useRef(null);
 
-  const [routeGeometry, setRouteGeometry] = useState(null);
-  const [routeInfo, setRouteInfo] = useState(null);
+  const [savedGeometry, setRouteGeometry] = useState(null);
+  const [savedRoute, setRouteInfo] = useState(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
@@ -363,12 +365,8 @@ export default function TransportMap({
 
   const [selectedMapPoint, setSelectedMapPoint] = useState(null);
 
-  useEffect(() => {
-    if (!routeEndpoints) {
-      setRouteInfo(null);
-      setRouteGeometry(null);
-    }
-  }, [routeEndpoints]);
+  const routeInfo = routeEndpoints ? savedRoute : null;
+  const routeGeometry = routeEndpoints ? savedGeometry : null;
 
   function chooseDatabaseEndpoint(type, id) {
     onSelectEndpoint?.(type, id);
@@ -491,7 +489,7 @@ export default function TransportMap({
 
     if (result?.positions) {
       setRouteGeometry(result.positions);
-    } else if (!result?.loading) {
+    } else {
       setRouteGeometry(null);
     }
   }

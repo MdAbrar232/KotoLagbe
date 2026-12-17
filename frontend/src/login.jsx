@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { loginUser } from "./services/auth.js";
 import "./Auth.css";
-import Icon from "./Icon.jsx";
+import mark from "./assets/kotolagbe-mark.png";
 
 function Login({
   initialUsername = "",
@@ -38,15 +38,19 @@ function Login({
 
   return (
     <section className="auth-page">
-      <div className="auth-layout">
+      <div className="auth-layout auth-signin-layout">
 
-        <aside className="auth-intro" aria-hidden="true">
-          <span className="auth-location"><Icon name="pin" />Dhaka, Bangladesh</span>
+        <aside className="auth-intro auth-signin-intro">
+          <span className="auth-wordmark"><img src={mark} alt="" width="36" height="36" />KotoLagbe?</span>
+          <div>
+            <p className="auth-promise">Know what it costs <em>before you go.</em></p>
+            <p className="auth-intro-copy">Save places, report prices and help others plan a visit to Dhaka.</p>
+          </div>
         </aside>
 
         <div className="auth-form-card login-card">
           <div className="auth-heading">
-            <h1>Welcome back.</h1>
+            <h1>Welcome back</h1>
             <p>Sign in to your KotoLagbe account.</p>
           </div>
 

@@ -7,7 +7,7 @@
 .auth-intro {
   display: flex; align-items: flex-end; min-height: 100%; padding: 28px;
   border-right: 4px solid var(--accent);
-  background: linear-gradient(0deg, #101127d9, transparent 45%), url("./assets/guide/dhaka.webp") 82% center / cover, var(--action);
+  background: linear-gradient(0deg, #101127d9, transparent 45%), url("./assets/photos/city-at-night.jpg") 82% center / cover, var(--action);
 }
 .auth-location { border-color: var(--link); }
 .auth-form-card { width: 100%; min-width: 0; align-self: center; padding: clamp(25px, 4vw, 56px); }
@@ -37,7 +37,7 @@
 .auth-bottom-text button { padding: 5px 2px; border: 0; background: transparent; color: var(--link); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 720px) {
   .auth-layout { grid-template-columns: 1fr; max-width: 520px; min-height: 0; }
-  .auth-intro { border-right: 0; border-bottom: 3px solid var(--accent); background-image: linear-gradient(0deg, #101127d9, transparent 45%), url("./assets/guide/dhaka-small.webp"); min-height: 105px; padding: 15px 22px; background-position: 50% 53%; }
+  .auth-intro { border-right: 0; border-bottom: 3px solid var(--accent); background-image: linear-gradient(0deg, #101127d9, transparent 45%), url("./assets/photos/city-at-night.jpg"); min-height: 105px; padding: 15px 22px; background-position: 50% 53%; }
   .auth-location { background: #181536ec; }
 }
 @media (max-width: 490px) {

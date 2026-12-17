@@ -1,12 +1,14 @@
+import { API_BASE } from "./services/api.js";
 
 import { useEffect, useState } from "react";
 import "./PlaceDetails.css";
 import Icon from "./Icon.jsx";
 import PlaceArtwork from "./PlaceArtwork.jsx";
+import { visitSpend } from "./placeGuide.js";
 import ReportButton from "./reporting/ReportButton.jsx";
 import CommunityPricing from "./CommunityPricing.jsx";
 
-const API_URL = "http://127.0.0.1:8000/api/places";
+const API_URL = `${API_BASE}/places`;
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
 
 const sections = [
@@ -34,16 +36,18 @@ function responseError(data, fallback) {
 
 function formatMoney(value) {
   return `৳${Number(value).toLocaleString("en-BD", {
-    minimumFractionDigits: 2,
+    minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   })}`;
 }
 
 function PlaceDetails({
   placeId,
+  startWithSpending = false,
   onBack,
   onOpenLocation,
   onOpenPlace,
+  onDirections,
   accessToken,
   isFavorite,
   favoriteBusy,
@@ -51,7 +55,8 @@ function PlaceDetails({
   onSignIn,
 }) {
   const [place, setPlace] = useState(null);
-  const [activeSection, setActiveSection] = useState("overview");
+  const [activeSection, setActiveSection] = useState(startWithSpending ? "pricing" : "overview");
+  const [pricingPanel, setPricingPanel] = useState(startWithSpending ? "share" : "overview");
   const [reviews, setReviews] = useState([]);
   const [myReview, setMyReview] = useState(null);
   const [placeItems, setPlaceItems] = useState([]);
@@ -93,9 +98,15 @@ function PlaceDetails({
   const [priceBusyIds, setPriceBusyIds] = useState([]);
 
   useEffect(() => {
-    setActiveSection("overview");
-    setPhotoFile(null);
-  }, [placeId]);
+    if (startWithSpending && !loading) document.getElementById("guide-pricing")?.focus();
+  }, [startWithSpending, loading]);
+
+  function openSection(section, panel = "overview", headingId) {
+    if (section !== "photos") setPhotoFile(null);
+    setPricingPanel(panel);
+    setActiveSection(section);
+    if (headingId) requestAnimationFrame(() => document.getElementById(headingId)?.focus());
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -530,10 +541,7 @@ function PlaceDetails({
   }
 
   if (!place) return null;
-
-  const coverPhoto = photos.find((photo) =>
-    photo.status === "approved" && Number(photo.place) === Number(place.id) && photo.image
-  );
+  const amount = visitSpend(place);
 
   return (
     <section className="place-details">
@@ -541,7 +549,7 @@ function PlaceDetails({
         ← Back to places
       </button>
 
-      <div className="details-card">
+      <div className="details-card guide-detail">
         <header className="detail-hero">
           <div className="detail-identity">
             <div className="details-top">
@@ -551,19 +559,8 @@ function PlaceDetails({
 
             <h1>{place.name}</h1>
 
-            <p className="details-address">
-              {place.address || place.area}
-            </p>
-
-            {/* Transport Location navigation */}
-            {place.location && place.location_name && (
-              <button
-                type="button"
-                className="location-link"
-                onClick={() => onOpenLocation?.(place.location)}
-              >
-                <Icon name="pin" />{place.location_name}<Icon name="arrow" />
-              </button>
+            {place.address && place.address !== place.area && (
+              <p className="details-address">{place.address}</p>
             )}
 
             <div className="details-rating">
@@ -581,46 +578,39 @@ function PlaceDetails({
               )}
             </div>
 
-            <div className="details-action-row">
-              {accessToken ? (
-                <button
-                  aria-pressed={isFavorite}
-                  aria-busy={favoriteBusy}
-                  disabled={favoriteBusy}
-                  className={`favorite-toggle ${
-                    isFavorite ? "is-favorite" : ""
-                  }`}
-                  onClick={() => onToggleFavorite?.(place)}
-                >
-                  <Icon name="heart" />
-                  {isFavorite ? "Remove from favorites" : "Add to favorites"}
-                </button>
-              ) : (
-                <button
-                  className="favorite-toggle"
-                  onClick={onSignIn}
-                >
-                  Sign in to save this place
-                </button>
-              )}
-              <ReportButton
-                type="place"
-                id={place.id}
-                label={place.name}
-                token={accessToken}
-                onSignIn={onSignIn}
-              />
-            </div>
           </div>
-          <div className="detail-cover">
-            <PlaceArtwork category={place.category} />
-            {coverPhoto && (
-              <img key={coverPhoto.image} className="detail-photo" src={coverPhoto.image}
-                alt={coverPhoto.caption || `Visitor photo of ${place.name}`}
-                onError={(event) => { event.currentTarget.hidden = true; }} />
-            )}
-          </div>
+          <div className="detail-cover"><PlaceArtwork place={place} photos={photos} eager /></div>
         </header>
+
+        <aside className="visit-summary" aria-label="Visit spending and actions">
+          <h2>Average spend per visit</h2>
+          <strong className={amount == null ? "visit-unpriced" : "visit-price"}>
+            {amount == null ? "No price yet" : formatMoney(amount)}
+          </strong>
+          {place.approved_visit_count > 0 && <p>Based on {place.approved_visit_count} approved {Number(place.approved_visit_count) === 1 ? "visit" : "visits"}</p>}
+          <button type="button" className="visit-share" onClick={() => openSection("pricing", "share", "guide-pricing")}>
+            Report what you spent
+          </button>
+          <button type="button" className={`favorite-toggle${isFavorite ? " is-favorite" : ""}`}
+            aria-pressed={isFavorite} aria-busy={favoriteBusy} disabled={favoriteBusy}
+            onClick={accessToken ? () => onToggleFavorite?.(place) : onSignIn}>
+            <Icon name="heart" />
+            {accessToken ? (isFavorite ? "Remove from favorites" : "Add to favorites") : "Sign in to save this place"}
+          </button>
+          {onDirections && <button type="button" className="visit-directions" onClick={() => onDirections(place)}>
+            <Icon name="route" />Get directions
+          </button>}
+          <dl className="visit-facts">
+            {place.area && <div><dt>Area</dt><dd>{place.area}</dd></div>}
+            {place.category && <div><dt>Category</dt><dd>{place.category}</dd></div>}
+          </dl>
+          {place.location && place.location_name && (
+            <button type="button" className="location-link" onClick={() => onOpenLocation?.(place.location)}>
+              <Icon name="pin" />{place.location_name}<Icon name="arrow" />
+            </button>
+          )}
+          <ReportButton type="place" id={place.id} label={place.name} token={accessToken} onSignIn={onSignIn} />
+        </aside>
         <div className="detail-layout">
           <nav className="detail-tabs" aria-label="Place information">
             {sections.map(([id, label, icon]) => (
@@ -629,10 +619,7 @@ function PlaceDetails({
                 type="button"
                 className={activeSection === id ? "active" : ""}
                 aria-current={activeSection === id ? "page" : undefined}
-                onClick={() => {
-                  if (id !== "photos") setPhotoFile(null);
-                  setActiveSection(id);
-                }}
+                onClick={() => openSection(id)}
               >
                 <Icon name={icon} />
                 <span>{label}</span>
@@ -699,18 +686,23 @@ function PlaceDetails({
                 </section>
               )}
 
-              <div className="details-price">
-                <span className="price-label">
-                  Average spending per visit
-                </span>
-
-                <strong>
-                  {place.average_spend_per_visit != null
-                    ? formatMoney(place.average_spend_per_visit)
-                    : "Not available"}
-                </strong>
-              </div>
             </section>
+            )}
+
+            {activeSection === "overview" && placeItems.length > 0 && (
+              <section className="guide-prices">
+                <div className="guide-prices-heading">
+                  <h2>What people paid</h2>
+                  <button type="button" onClick={() => openSection("items", "overview", "guide-items")}>View items and prices</button>
+                </div>
+                <ul>
+                  {placeItems.slice(0, 5).map((item) => (
+                    <li key={item.id}><span>{item.name}</span>
+                      <strong>{item.average_price == null ? "No price yet" : formatMoney(item.average_price)}</strong>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
 
             {activeSection === "photos" && (
@@ -1104,6 +1096,8 @@ function PlaceDetails({
 
             {activeSection === "pricing" && (
             <CommunityPricing
+              panel={pricingPanel}
+              onPanelChange={setPricingPanel}
               placeId={placeId}
               place={place}
               items={placeItems}

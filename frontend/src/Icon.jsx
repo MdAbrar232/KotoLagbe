@@ -1,4 +1,6 @@
 const shapes = {
+  cafe: <path d="M4 8h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8Zm12 1h2a2.5 2.5 0 0 1 0 5h-2M3 21h17M8 5V3m4 2V3" />,
+  restaurant: <path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18M18 3c-2 1-4 4-4 8v2h4m0-10v18" />,
   grid: <><rect x="3" y="3" width="7" height="7" rx="1.2" /><rect x="14" y="3" width="7" height="7" rx="1.2" /><rect x="3" y="14" width="7" height="7" rx="1.2" /><rect x="14" y="14" width="7" height="7" rx="1.2" /></>,
   compass: <><circle cx="12" cy="12" r="9" /><path d="m16 8-2.6 5.4L8 16l2.6-5.4L16 8Z" /></>,
   route: <><circle cx="5.5" cy="6" r="2.5" /><circle cx="18.5" cy="18" r="2.5" /><path d="M8 6h7.5a3 3 0 0 1 0 6h-7a3 3 0 0 0 0 6H16" /></>,

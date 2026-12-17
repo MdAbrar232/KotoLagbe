@@ -1,3 +1,4 @@
+import { API_BASE } from "./services/api.js";
 import PlaceArtwork from "./PlaceArtwork.jsx";
 import Icon from "./Icon.jsx";
 
@@ -5,8 +6,8 @@ import { useEffect, useState } from "react";
 
 import ReportButton from "./reporting/ReportButton.jsx";
 
-const LOCATION_API = "http://127.0.0.1:8000/api/transport/locations";
-const PLACES_API = "http://127.0.0.1:8000/api/places";
+const LOCATION_API = `${API_BASE}/transport/locations`;
+const PLACES_API = `${API_BASE}/places`;
 
 function asList(data) {
   return Array.isArray(data) ? data : data?.results || [];
@@ -108,7 +109,7 @@ export default function LocationDetails({
               {location.description || "No description available."}
             </p>
           </div>
-          <div className="detail-cover"><PlaceArtwork category="" /></div>
+          <div className="detail-cover"><PlaceArtwork place={{ category: "Neighbourhood" }} eager /></div>
         </header>
         <section className="location-list">
           <h2>Places in this location</h2>
@@ -125,7 +126,7 @@ export default function LocationDetails({
                   className="place-card"
                   onClick={() => onOpenPlace(place.id)}
                 >
-                  <div className="card-cover"><PlaceArtwork category={place.category} /><span className="category">{place.category}</span></div>
+                  <div className="card-cover"><PlaceArtwork place={place} compact /><span className="category">{place.category}</span></div>
                   <div className="location-card-body">
                     <h3>{place.name}</h3>
                     <p>{place.address || place.area}</p>
