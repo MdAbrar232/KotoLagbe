@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "./services/api.js";
 import "./CommunityPricing.css";
 
@@ -14,8 +14,10 @@ function money(value) {
   })}`;
 }
 
-function CommunityPricing({ placeId, place, items = [], token, onSignIn }) {
-  const [activePanel, setActivePanel] = useState("overview");
+const emptyItems = [];
+
+function CommunityPricing({ placeId, place, items = emptyItems, token, onSignIn, panel, onPanelChange }) {
+  const activePanel = !token && panel === "history" ? "overview" : panel;
   const [suggestions, setSuggestions] = useState([]);
   const [priceContributions, setPriceContributions] = useState({});
   const [visits, setVisits] = useState([]);
@@ -32,12 +34,9 @@ function CommunityPricing({ placeId, place, items = [], token, onSignIn }) {
   const [visitMessage, setVisitMessage] = useState("");
   const [visitError, setVisitError] = useState("");
 
-  async function loadCommunityData() {
-    setLoading(true);
-    setError("");
+  const loadCommunityData = useCallback((signal) => {
 
-    try {
-      const [suggestionData, visitData, ...priceData] = await Promise.all([
+    return Promise.all([
         apiRequest(
           `/places/items/suggestions/?place=${placeId}`,
           { token }
@@ -51,8 +50,9 @@ function CommunityPricing({ placeId, place, items = [], token, onSignIn }) {
             { token }
           ).catch(() => [])
         ),
-      ]);
-
+      ]).then(([suggestionData, visitData, ...priceData]) => {
+      if (signal?.aborted) return;
+      setError("");
       setSuggestions(asList(suggestionData));
 
       const ownVisits = asList(visitData).filter(
@@ -65,27 +65,18 @@ function CommunityPricing({ placeId, place, items = [], token, onSignIn }) {
         contributionMap[item.id] = asList(priceData[index]);
       });
       setPriceContributions(contributionMap);
-    } catch (err) {
-      setError(err.message || "Could not load community pricing data.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    setActivePanel("overview");
-  }, [placeId]);
-
-  useEffect(() => {
-    if (!token && activePanel === "history") {
-      setActivePanel("overview");
-    }
-  }, [token, activePanel]);
-
-  useEffect(() => {
-    loadCommunityData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }).catch((err) => {
+      if (!signal?.aborted) setError(err.message || "Could not load community pricing data.");
+    }).finally(() => {
+      if (!signal?.aborted) setLoading(false);
+    });
   }, [placeId, token, items]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadCommunityData(controller.signal);
+    return () => controller.abort();
+  }, [loadCommunityData]);
 
   function updateVisitLine(index, field, value) {
     setVisitLines((current) =>
@@ -187,6 +178,7 @@ function CommunityPricing({ placeId, place, items = [], token, onSignIn }) {
         "Your visit spending has been submitted for moderation."
       );
 
+      setLoading(true);
       await loadCommunityData();
     } catch (err) {
       setVisitError(err.message);
@@ -216,6 +208,7 @@ function CommunityPricing({ placeId, place, items = [], token, onSignIn }) {
           : "Your vote has been recorded."
       );
 
+      setLoading(true);
       await loadCommunityData();
     } catch (err) {
       setActionError(err.message);
@@ -243,7 +236,7 @@ function CommunityPricing({ placeId, place, items = [], token, onSignIn }) {
             key={id}
             type="button"
             aria-pressed={activePanel === id}
-            onClick={() => setActivePanel(id)}
+            onClick={() => onPanelChange(id)}
           >
             {label}
           </button>

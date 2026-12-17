@@ -483,13 +483,13 @@ class CommunityItemPriceListAPIView(generics.ListAPIView):
 class ItemPriceVoteAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
-    def post(self, request, price_id):
+    def post(self, request, submission_id):
         with transaction.atomic():
             price_submission = get_object_or_404(
                 ItemPriceSubmission.objects.select_for_update().select_related(
                     "item"
                 ),
-                pk=price_id,
+                pk=submission_id,
             )
 
             if price_submission.status != ItemStatus.PENDING:
@@ -536,10 +536,10 @@ class ItemPriceVoteAPIView(APIView):
                 ),
             )
 
-    def delete(self, request, price_id):
+    def delete(self, request, submission_id):
         price_submission = get_object_or_404(
             ItemPriceSubmission,
-            pk=price_id,
+            pk=submission_id,
         )
 
         vote = ItemPriceVote.objects.filter(

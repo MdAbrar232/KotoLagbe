@@ -22,7 +22,7 @@ export function LoadState({ lists, onSignIn, children }) {
   return children;
 }
 
-export function LocationDirectory({ locations, token, onSignIn }) {
+export function LocationDirectory({ locations, token, onSignIn, onStart }) {
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
   const matches = locations.filter((stop) => (stop.name + " " + stop.area).toLowerCase().includes(query));
@@ -47,6 +47,9 @@ export function LocationDirectory({ locations, token, onSignIn }) {
               <div><dt>Latitude</dt><dd>{stop.latitude.toFixed(6)}</dd></div>
               <div><dt>Longitude</dt><dd>{stop.longitude.toFixed(6)}</dd></div>
             </dl>
+            {onStart && (
+              <button className="tr-link" onClick={() => onStart(stop)}>Start a trip here</button>
+            )}
             <ReportButton type="location" id={stop.id} label={stop.name} token={token} onSignIn={onSignIn} />
           </li>
         ))}

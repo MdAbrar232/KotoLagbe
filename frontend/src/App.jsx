@@ -1,3 +1,4 @@
+import { API_BASE } from "./services/api.js";
 
 import TransportPage from "./transport/TransportPage.jsx";
 import TransportDiscovery from "./transport/TransportDiscovery.jsx";
@@ -5,19 +6,24 @@ import { useEffect, useState } from "react";
 import "./App.css";
 import Icon from "./Icon.jsx";
 import PlaceCard from "./PlaceCard.jsx";
-import cityCover from "./assets/guide/dhaka.webp";
-import cityCoverSmall from "./assets/guide/dhaka-small.webp";
+import cityCover from "./assets/photos/lalbagh-fort.jpg";
+import { budgets, directoryCategories, matchesBudget, placeKind } from "./placeGuide.js";
 import kotolagbeMark from "./assets/kotolagbe-mark.png";
 import LocationDetails from "./LocationDetails";
 import PlaceDetails from "./PlaceDetails";
 import AdminPanel from "./AdminPanel";
+import RecentPriceChanges from "./RecentPriceChanges.jsx";
+import PriceComparison from "./PriceComparison.jsx";
 import Profile from "./profile.jsx";
 import Login from "./login.jsx";
 import Register from "./register.jsx";
-import RecentPriceChanges from "./RecentPriceChanges.jsx";
-import PriceComparison from "./PriceComparison.jsx";
 
-const API_URL = "http://127.0.0.1:8000/api/places";
+const API_URL = `${API_BASE}/places`;
+
+function workspaceHash() {
+  const hash = window.location.hash;
+  return /^#\/(admin|transport)(?:[/?]|$)/.test(hash) ? hash : "";
+}
 
 function App() {
   const [places, setPlaces] = useState([]);
@@ -28,12 +34,35 @@ function App() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [ordering, setOrdering] = useState("");
+  const [budget, setBudget] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [page, setPage] = useState("home");
+  const [workspace, setWorkspace] = useState(workspaceHash);
+  const [publicPage, setPublicPage] = useState("home");
+  const page = workspace ? workspace.split(/[/?]/)[1] : publicPage;
+
+  useEffect(() => {
+    function syncWorkspace() {
+      setWorkspace(workspaceHash());
+    }
+    window.addEventListener("hashchange", syncWorkspace);
+    return () => window.removeEventListener("hashchange", syncWorkspace);
+  }, []);
+
+  function setPage(target) {
+    const hash = target === "admin" || target === "transport" ? "#/" + target : "";
+    if (hash !== workspaceHash()) {
+      window.history.pushState(null, "", hash || window.location.pathname + window.location.search);
+      setWorkspace(hash);
+    }
+    if (!hash) setPublicPage(target);
+    else window.scrollTo(0, 0);
+  }
   const [selectedPlaceId, setSelectedPlaceId] = useState(null);
+  const [placeEntry, setPlaceEntry] = useState("overview");
   const [selectedLocationId, setSelectedLocationId] = useState(null);
+  const [tripDestination, setTripDestination] = useState(null);
 
   const [username, setUsername] = useState(
     localStorage.getItem("username") || ""
@@ -46,6 +75,13 @@ function App() {
   const [favoriteLoading, setFavoriteLoading] = useState(Boolean(accessToken));
   const [isStaff, setIsStaff] = useState(false);
   const [formUsername, setFormUsername] = useState("");
+
+  const apiCategory = category === "Cafe" || category === "Restaurant" ? category : "";
+  const localCategory = apiCategory ? "" : category;
+  const needsAllPages = Boolean(localCategory || budget);
+  const visiblePlaces = places.filter((place) =>
+    (!localCategory || placeKind(place) === localCategory) && matchesBudget(place, budget)
+  );
 
   const favoriteIds = new Set(favorites.map((place) => place.id));
 
@@ -67,7 +103,7 @@ function App() {
     async function verifyStaff() {
       try {
         const response = await fetch(
-          "http://127.0.0.1:8000/api/admin/stats/",
+          `${API_BASE}/admin/stats/`,
           {
             headers: {
               Authorization: `Bearer ${accessToken}`,
@@ -100,21 +136,27 @@ function App() {
       const params = new URLSearchParams();
 
       if (search.trim()) params.set("search", search.trim());
-      if (category) params.set("category", category);
+      if (apiCategory) params.set("category", apiCategory);
       if (ordering) params.set("ordering", ordering);
 
       try {
-        const response = await fetch(
-          `${API_URL}/?${params.toString()}`,
-          { signal: controller.signal }
-        );
+        const url = new URL(`${API_URL}/`, window.location.origin);
+        url.search = params.toString();
+        const rows = [];
+        const pages = new Set();
 
-        if (!response.ok) {
-          throw new Error("Failed to load places.");
+        // A local filter may match a place on a later Django results page.
+        while (!pages.has(url.href)) {
+          pages.add(url.href);
+          const response = await fetch(url, { signal: controller.signal });
+          if (!response.ok) throw new Error("Failed to load places.");
+          const data = await response.json();
+          const pageRows = Array.isArray(data) ? data : data.results || [];
+          for (const row of pageRows) rows.push(row);
+          if (!needsAllPages || !data.next) break;
+          url.search = new URL(data.next, url).search;
         }
-
-        const data = await response.json();
-        setPlaces(Array.isArray(data) ? data : data.results || []);
+        if (!controller.signal.aborted) setPlaces(rows);
       } catch (err) {
         if (err.name !== "AbortError") {
           setError("Could not load places. Check that Django is running.");
@@ -132,20 +174,17 @@ function App() {
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [search, category, ordering]);
+  }, [search, apiCategory, ordering, needsAllPages]);
 
   // Load the logged-in user's favorites.
   useEffect(() => {
     if (!accessToken) {
-      setFavorites([]);
       return;
     }
 
     const controller = new AbortController();
 
     async function fetchFavorites() {
-      setFavoriteLoading(true);
-      setFavoriteError("");
 
       try {
         const response = await fetch(`${API_URL}/favorites/`, {
@@ -178,24 +217,34 @@ function App() {
   }, [accessToken]);
 
   function openPage(nextPage) {
+    if (nextPage !== "transport") setTripDestination(null);
     setPage(nextPage);
   }
 
-  function openPlace(placeId) {
+  function planTripTo(place) {
+    setTripDestination(place);
+    setPage("transport");
+  }
+
+  function openPlace(placeId, entry = "overview") {
+    setPlaceEntry(entry);
+    setTripDestination(null);
     setSelectedPlaceId(placeId);
     setPage("details");
   }
 
   function openLocation(locationId) {
+    setPlaceEntry("overview");
     setSelectedLocationId(locationId);
     setPage("location-details");
   }
 
-  function handleLoginSuccess(data) {
+  function handleLoginSuccess(data, stayOnTrip = false) {
     setFavoriteLoading(true);
+    setFavoriteError("");
     setAccessToken(data.access);
     setUsername(data.username);
-    setPage("home");
+    if (!stayOnTrip) setPage("home");
   }
 
   function handleRegistered(registeredUsername) {
@@ -214,6 +263,7 @@ function App() {
     setFavorites([]);
     setFavoriteError("");
     setFormUsername("");
+    setTripDestination(null);
     setPage("home");
   }
 
@@ -314,7 +364,12 @@ function App() {
 
   return (
     <div className="app">
-      <a className="skip-link" href="#main-content">Skip to content</a>
+      <a className="skip-link" href="#main-content" onClick={event => {
+        if (workspace) {
+          event.preventDefault();
+          document.getElementById("main-content")?.focus();
+        }
+      }}>Skip to content</a>
       <nav className="site-nav" aria-label="Main navigation">
         <div className="nav-inner">
           <button type="button" className="brand-button" aria-label="KotoLagbe? Home"
@@ -350,7 +405,8 @@ function App() {
       </nav>
 
       <main id="main-content" className="page-shell" tabIndex={-1}>
-        {activePage === "admin" && isStaff && <AdminPanel />}
+        {activePage === "admin" && isStaff && <AdminPanel key={workspace} path={workspace} />}
+
         {activePage === "recent-prices" && <RecentPriceChanges />}
         {activePage === "compare" && <PriceComparison />}
 
@@ -404,11 +460,13 @@ function App() {
         )}
 
         {activePage === "details" && selectedPlaceId !== null && (
-          <PlaceDetails
+          <PlaceDetails key={selectedPlaceId}
+            startWithSpending={placeEntry === "spending"}
             placeId={selectedPlaceId}
             onBack={() => openPage("home")}
             onOpenLocation={openLocation}
             onOpenPlace={openPlace}
+            onDirections={planTripTo}
             accessToken={accessToken}
             isFavorite={favoriteIds.has(selectedPlaceId)}
             favoriteBusy={isFavoriteBusy(selectedPlaceId)}
@@ -431,10 +489,7 @@ function App() {
         {activePage === "home" && (
           <>
             <header className="hero">
-              <img className="hero-photo" src={cityCover}
-                srcSet={`${cityCoverSmall} 768w, ${cityCover} 1536w`}
-                sizes="(max-width: 570px) 100vw, (max-width: 1400px) 92vw, 1280px"
-                alt="" fetchPriority="high" />
+              <img className="hero-photo" src={cityCover} alt="" fetchPriority="high" />
               <div className="hero-content">
                 <p className="hero-location"><Icon name="pin" />Dhaka, Bangladesh</p>
                 <h1>Discover <em>Dhaka.</em></h1>
@@ -444,41 +499,41 @@ function App() {
                   <input type="search" placeholder="Search places or areas"
                     aria-label="Search by place name or area" value={search}
                     onChange={(event) => setSearch(event.target.value)} />
-                  <button type="submit" aria-label="View matching places" title="View matching places"><Icon name="arrow" /></button>
+                  <button type="submit">Search</button>
                 </form>
               </div>
             </header>
 
             <section className="places-section" aria-labelledby="places-title">
-              <div className="directory-heading">
-                <div className="directory-title">
-                  <h2 id="places-title" tabIndex={-1}>Places worth knowing</h2>
-                  <span className="count" aria-live="polite" aria-atomic="true">
-                    {places.length} {places.length === 1 ? "place" : "places"}
-                  </span>
+              <div className="directory-tools">
+                <div className="filter-chips" role="group" aria-label="Category">
+                  {directoryCategories.map(([value, label]) => (
+                    <button key={value} type="button" aria-pressed={category === value}
+                      onClick={() => setCategory(value)}>{label}</button>
+                  ))}
                 </div>
-                <div className="filters">
-                  <label className="filter-control">
-                    <Icon name="filter" />
-                    <select aria-label="Category" value={category}
-                      onChange={(event) => setCategory(event.target.value)}>
-                      <option value="">All categories</option>
-                      <option value="Cafe">Cafes</option>
-                      <option value="Restaurant">Restaurants</option>
-                    </select>
-                    <Icon name="chevron" />
-                  </label>
-                  <label className="filter-control">
-                    <Icon name="sort" />
-                    <select aria-label="Sort places" value={ordering}
-                      onChange={(event) => setOrdering(event.target.value)}>
-                      <option value="">Default order</option>
-                      <option value="price">Price: low to high</option>
-                      <option value="-price">Price: high to low</option>
-                    </select>
-                    <Icon name="chevron" />
-                  </label>
+                <div className="filter-chips" role="group" aria-label="Average spend per visit">
+                  {budgets.map((range) => (
+                    <button key={range.label} type="button" aria-pressed={budget === range}
+                      onClick={() => setBudget(budget === range ? null : range)}>{range.label}</button>
+                  ))}
                 </div>
+                <label className="filter-control">
+                  <Icon name="sort" />
+                  <select aria-label="Sort places" value={ordering}
+                    onChange={(event) => setOrdering(event.target.value)}>
+                    <option value="">Default order</option>
+                    <option value="price">Price: low to high</option>
+                    <option value="-price">Price: high to low</option>
+                  </select>
+                  <Icon name="chevron" />
+                </label>
+              </div>
+              <div className="directory-title">
+                <h2 id="places-title" tabIndex={-1}>Places worth knowing</h2>
+                {!loading && !error && <span className="count" aria-live="polite" aria-atomic="true">
+                  {visiblePlaces.length} {visiblePlaces.length === 1 ? "place" : "places"}
+                </span>}
               </div>
 
               {loading && (
@@ -493,15 +548,15 @@ function App() {
                 <p className="message error">{favoriteError}</p>
               )}
 
-              {!loading && !error && places.length === 0 && (
+              {!loading && !error && visiblePlaces.length === 0 && (
                 <p className="message">
                   No places match your search.
                 </p>
               )}
 
-              {!error && (
+              {!loading && !error && (
                 <div className="places-grid">
-                  {places.map(renderPlaceCard)}
+                  {visiblePlaces.map(renderPlaceCard)}
                 </div>
               )}
             </section>
@@ -512,11 +567,10 @@ function App() {
 
         {activePage === "transport" && (
           <TransportPage
+            path={workspace}
+            initialDestination={tripDestination}
             token={accessToken}
-            onSignedIn={(data) => {
-              handleLoginSuccess(data);
-              openPage("transport");
-            }}
+            onSignedIn={data => handleLoginSuccess(data, true)}
             onRegister={() => openPage("register")}
             onBack={() => openPage("home")}
             onOpenPlace={openPlace}

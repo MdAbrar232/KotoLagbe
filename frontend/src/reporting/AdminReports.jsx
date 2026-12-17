@@ -81,11 +81,13 @@ function ReportDetail({ id, token, onSaved, choose }) {
   </article>;
 }
 
-export default function AdminReports({ token }) {
+export default function AdminReports({ token, recordId }) {
   const [status, setStatus] = useState("pending");
   const [tab, setTab] = useState("reports");
   const [target, setTarget] = useState(null);
-  const [selected, setSelected] = useState(null);
+  const selected = recordId;
+  const reportLink = id => id ? "#/admin/reports/" + id : "#/admin/reports";
+  const setSelected = id => window.location.assign(reportLink(id));
   const query = new URLSearchParams();
   if (target) { query.set("target_type", target.target_type); query.set("target_id", target.target_id); }
   if (status) query.set("status", status);
@@ -94,6 +96,7 @@ export default function AdminReports({ token }) {
 
   return <section className="reports-panel" aria-label="Content reports">
     <h2>Content reports</h2>
+    {selected ? <a className="control-back" href={reportLink(null)}>← Back to reports</a> : <>
     <div className="report-controls">
       <button aria-pressed={tab === "reports"} onClick={() => { setTab("reports"); setTarget(null); }}>Reports</button>
       <button aria-pressed={tab === "frequent"} onClick={() => { setTab("frequent"); setSelected(null); }}>Frequently reported</button>
@@ -108,8 +111,9 @@ export default function AdminReports({ token }) {
     <ul className="report-list">{rows.rows.map((row) => tab === "frequent"
       ? <li key={row.target_type + row.target_id}><button onClick={() => showTarget(row)}>
         {row.latest_snapshot.name} · {row.target_type} #{row.target_id} · {row.report_count} report(s)</button></li>
-      : <li key={row.id}><button onClick={() => setSelected(row.id)}>Inspect report #{row.id}</button>
+      : <li key={row.id}><a className="control-button" href={reportLink(row.id)}>Inspect report #{row.id}</a>
         {" "}{row.snapshot.name} · {row.target_type} · {row.reason} · {labelStatus(row.status)} · {row.report_count} report(s)</li>)}</ul>
-    {selected && tab === "reports" && <ReportDetail key={selected} id={selected} token={token} choose={setSelected} onSaved={rows.reload} />}
+    </>}
+    {selected && <ReportDetail key={selected} id={selected} token={token} choose={setSelected} onSaved={rows.reload} />}
   </section>;
 }

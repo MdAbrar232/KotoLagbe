@@ -5,6 +5,7 @@ import App from './App.jsx'
 import './light-theme.css'
 import './aqua-theme.css'
 import './apple-depth.css'
+import './city-guide.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

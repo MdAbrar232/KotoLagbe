@@ -59,7 +59,7 @@
 .profile-cover {
   height: clamp(100px, 13vw, 180px);
   border-bottom: 3px solid var(--accent);
-  background: linear-gradient(90deg, #181349bb, #1e104420 60%), url("./assets/guide/neighbourhood.webp") center 47% / cover;
+  background: linear-gradient(90deg, #181349bb, #1e104420 60%), url("./assets/photos/dhaka-aerial.jpg") center 47% / cover;
 }
 
 .profile-main {

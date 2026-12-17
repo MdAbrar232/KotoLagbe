@@ -1,8 +1,9 @@
+import { API_BASE } from "./services/api.js";
 
 import { useEffect, useState } from "react";
 import "./profile.css";
 
-const API_URL = "http://127.0.0.1:8000/api/accounts";
+const API_URL = `${API_BASE}/accounts`;
 
 function getInitials(name, username) {
   const value = (name || username || "U").trim();
